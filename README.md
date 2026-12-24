@@ -14,11 +14,17 @@ Shows travellers when roads close and reopen so they can plan their journeys.
 
 - Shows what is closed now, closing later today and coming up, on a map and in a list.
 - Search by road or place, and pick a day of travel to see the closed hours on that day.
-- Until shared storage is chosen, it only shows closures saved by the admin page in the same browser. `load()` is the one function to change.
 
 ## Both pages
 
 - All times are Bhutan time (UTC+6).
-- Storage is test mode for now: closures are saved in the browser (localStorage) only.
+- Storage is Firebase (Firestore), through `store.js`. While `firebase-config.js` is null, both pages run in test mode: closures are saved in one browser (localStorage) only.
+
+## Firebase setup
+
+1. Create a project, register a web app and put its settings in `firebase-config.js`.
+2. Create a Firestore database and publish `firestore.rules` in its Rules tab.
+3. In Authentication, enable Email/Password and add a user for each admin.
+4. In Firestore, add a document to the `admins` collection for each admin. Its ID is the user's User UID; its content does not matter.
 
 Opened straight from a file (file://), OpenStreetMap blocks its tiles, so the page uses Esri street tiles for local testing.

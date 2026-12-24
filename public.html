@@ -90,12 +90,15 @@ footer p{margin:0 0 6px;max-width:75ch}
   <p>All times are Bhutan time. Conditions can change without notice, so allow extra time and follow signs and staff at the site.</p>
 </div></footer>
 
+<script src="firebase-config.js"></script>
+<script src="store.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
 const KEY='roadClosures.v1'; // the key the admin page saves under
-const params=new URLSearchParams(location.search),DEMO=params.has('demo');
-let rows=[],loadError=false,mode='test',map=null,pins=null,markers=new Map(),fitted=false;
+const DEMO=new URLSearchParams(location.search).has('demo');
+const store=window.closureStore,mode=DEMO?'demo':store?.configured?'live':'test';
+let rows=[],loaded=false,loadError=false,watching=false,map=null,pins=null,markers=new Map(),fitted=false;
 
 // ---- Time (Bhutan is UTC+6, no daylight saving) ----
 function now(){
@@ -154,11 +157,7 @@ function whenText(c){
 const minT=m=>m===1440?'midnight':fmtT(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
 const periodText=ps=>ps.map(([a,b])=>a===0&&b===1440?'all day':a===0?'until '+minT(b):b===1440?'from '+minT(a):minT(a)+' to '+minT(b)).join(' and ');
 
-// ---- Data. Swap load() for the shared database once storage is chosen. ----
-async function load(){
-  if(DEMO){mode='demo';return demoRows()}
-  return JSON.parse(localStorage.getItem(KEY)||'[]');
-}
+// ---- Data: shared storage when set up, else this browser's test closures ----
 function demoRows(){
   const t=now().date,at=new Date().toISOString();
   const x=(id,road,site,lat,lng,reason,notes,when)=>({id,road,site,lat,lng,reason,notes,updatedAt:at,...when});
@@ -169,19 +168,24 @@ function demoRows(){
     x('d4','Paro–Haa Road (Chele La)','Chele La pass',27.37,89.35,'Bridge work','',{kind:'once',closeDate:addDays(t,2),closeTime:'09:00',openDate:addDays(t,2),openTime:'16:00'})
   ];
 }
-async function refresh(){
-  try{
-    const all=await load();
-    if(!Array.isArray(all))throw new Error('Unexpected data');
-    rows=all.filter(valid);loadError=false;
-    if(rows.length<all.length)console.warn(all.length-rows.length+' incomplete closure entries were skipped');
-    banner(all.length-rows.length);
-  }catch(e){console.error(e);loadError=true;banner(0)}
-  render();
+function setRows(all,stale){
+  if(!Array.isArray(all))throw new Error('Unexpected data');
+  rows=all.filter(valid);loaded=true;loadError=stale;
+  if(rows.length<all.length)console.warn(all.length-rows.length+' incomplete closure entries were skipped');
+  banner(all.length-rows.length);render();
+}
+function failed(e){console.error(e);loadError=true;banner(0);render()}
+function refresh(){
+  if(mode!=='live'){
+    try{setRows(DEMO?demoRows():JSON.parse(localStorage.getItem(KEY)||'[]'),false)}catch(e){failed(e)}
+    return;
+  }
+  if(!watching){watching=true;store.watch(setRows,(e,ended)=>{if(ended)watching=false;failed(e)})}
+  if(loaded||loadError)render();
 }
 function banner(skipped){
   const msg=[];
-  if(loadError)msg.push(rows.length?'Could not refresh. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. Reload the page to try again.');
+  if(loadError)msg.push(loaded?'No connection. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. The page will keep trying.');
   if(mode==='demo')msg.push('Example data only. These closures are not real.');
   else if(mode==='test')msg.push('Preview only, not yet for travel planning. This page shows closures saved by the admin page in this same browser.');
   if(skipped)msg.push(skipped===1?'1 closure has incomplete times and is not shown.':skipped+' closures have incomplete times and are not shown.');
@@ -226,7 +230,7 @@ function render(){
   const live=rows.map(c=>({c,...status(c,n),ps:periods(c,day)})).filter(x=>x.group!=='ended');
 
   const closed=live.filter(x=>x.group==='closed').length,soon=live.filter(x=>x.group==='soon').length;
-  $('summary').textContent=loadError&&!rows.length?'Closure information is unavailable'
+  $('summary').textContent=loadError&&!loaded?'Closure information is unavailable'
     :closed||soon?[closed&&closed+' closed now',soon&&soon+' closing later today'].filter(Boolean).join(', ')
     :'No closures reported for the rest of today';
   $('clock').textContent=fmtDate(n.date)+', '+fmtT(n.stamp.slice(11))+' in Bhutan';
@@ -245,7 +249,7 @@ function render(){
     const ul=el('ul','list');items.forEach(x=>ul.append(card(x,isToday,n)));
     out.append(el('h2','',title),ul);
   }
-  if(!vis.length)out.append(el('p','empty',loadError&&!rows.length?'Closure information could not be loaded.'
+  if(!vis.length)out.append(el('p','empty',loadError&&!loaded?'Closure information could not be loaded.'
     :q?'No closures match "'+$('q').value.trim()+'". Try a nearby town or another spelling.'
     :isToday?'No current or upcoming closures have been reported.':'No closures have been reported for '+fmtDate(day)+'.'));
   // Keep keyboard focus when the minute refresh rebuilds the list

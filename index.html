@@ -13,6 +13,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#17130e,#f3eee6);--mute:light-dark(#62584c,#b3a897);--line:light-dark(#e4ddd2,#34302b);--card:light-dark(#faf7f2,#1c1a17);--sun:#f6b818;--sunInk:#1a1406;--red:light-dark(#c2361b,#ff7a5c);--ok:light-dark(#2f6b3a,#7fd08d);--soon:light-dark(#8a5a00,#f6c35a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
 header{background:var(--sun);color:var(--sunInk)}
@@ -21,6 +22,7 @@ header .wrap{padding-block:28px 24px;display:flex;flex-wrap:wrap;gap:16px 32px;a
 h1{font-size:clamp(32px,5vw,46px)}
 header p{margin:6px 0 0;max-width:60ch}
 .stats{display:flex;gap:28px}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;overflow-wrap:anywhere}
 .stats div{font-size:14px}.stats b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
 main.wrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;padding-block:28px 60px}
 @media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}}
@@ -69,6 +71,7 @@ li.c h3{margin:0;font-size:18px}
     <h1>Road closure admin</h1>
     <p>Enter when roads in Bhutan close and reopen. All times are Bhutan time (BTT, UTC+6).</p>
   </div>
+  <div class="who" id="who" hidden><span id="whoName"></span><button type="button" id="signOut">Sign out</button></div>
   <div class="stats" aria-live="polite">
     <div><b id="sClosed">0</b>closed now</div>
     <div><b id="sSoon">0</b>closing today</div>
@@ -77,6 +80,18 @@ li.c h3{margin:0;font-size:18px}
 </div></header>
 
 <main class="wrap">
+<form id="login" hidden>
+  <h2>Admin sign-in</h2>
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="username" required>
+  <label for="pw">Password</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <div class="err" id="loginErr" role="alert"></div>
+  <div class="actions">
+    <button class="main" id="signIn" type="submit">Sign in</button>
+    <button type="button" id="forgot">Forgot password</button>
+  </div>
+</form>
 <form id="f" novalidate>
   <h2 id="fTitle">Add a closure</h2>
   <label for="road">Road</label>
@@ -169,12 +184,15 @@ li.c h3{margin:0;font-size:18px}
 </section>
 </main>
 
+<script src="firebase-config.js"></script>
+<script src="store.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const OFF=6*60; // Bhutan is UTC+6, no daylight saving
-let rows=[],db=null,editId=null,pendingDel=null;
+const store=window.closureStore,LIVE=!!store?.configured;
+let rows=[],editId=null,pendingDel=null,canEdit=!LIVE,loaded=!LIVE;
 
 // "Now" in Bhutan as {date:'YYYY-MM-DD', min: minutes since midnight}
 function nowBT(){const d=new Date(Date.now()+OFF*60000);return{date:d.toISOString().slice(0,10),min:d.getUTCHours()*60+d.getUTCMinutes(),stamp:d.toISOString().slice(0,16)}}
@@ -331,20 +349,26 @@ function render(){
     <div class="meta">${esc(c.site)} · ${esc(c.reason)}${c.lat!=null?` · <a href="${esc(mapUrl(c))}" target="_blank" rel="noopener">map</a>`:''}</div>
     <div class="when">${esc(whenText(c))}</div>
     ${c.notes?`<div class="meta">${esc(c.notes)}</div>`:''}</div>
-    <div class="btns">${pendingDel===c.id?`<button class="danger" data-a="yes">Yes, remove</button><button data-a="no">Keep</button>`:`<button data-a="edit">Edit</button><button class="danger" data-a="del">Remove</button>`}</div></li>`).join('')
-    :`<li class="empty">${rows.length?'No closures match.':'No closures yet. Add the first one with the form.'}</li>`;
+    <div class="btns">${!canEdit?'':pendingDel===c.id?`<button class="danger" data-a="yes">Yes, remove</button><button data-a="no">Keep</button>`:`<button data-a="edit">Edit</button><button class="danger" data-a="del">Remove</button>`}</div></li>`).join('')
+    :`<li class="empty">${!loaded?'Closures are not loaded yet.':rows.length?'No closures match.':'No closures yet. Add the first one with the form.'}</li>`;
   drawPins();
 }
 
-// ---- Storage (test mode: this browser only; to be swapped for a shared database) ----
+// ---- Storage: Firebase once firebase-config.js is filled in, else this browser only ----
 const KEY='roadClosures.v1';
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(rows))}catch{}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(rows))}
+// Offline, Firebase holds a change until the connection returns, so say so instead of waiting silently
+function online(p){return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('no answer yet. Keep this page open and it will go through when the connection returns.')),12000))])}
 async function save(c){
   const id=editId||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   c.updatedAt=new Date().toISOString();
+  if(LIVE)return online(store.save(id,c));
   rows=rows.filter(r=>r.id!==id);rows.push({...c,id});persist();render();
 }
-async function remove(id){rows=rows.filter(r=>r.id!==id);persist();render()}
+async function remove(id){
+  if(LIVE)return online(store.remove(id));
+  rows=rows.filter(r=>r.id!==id);persist();render();
+}
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();const c=readForm();
   if(typeof c==='string'){$('err').textContent=c;return}
@@ -370,8 +394,36 @@ $('list').addEventListener('click',async e=>{
 setInterval(render,60000);
 resetForm();render();
 
-try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{rows=[]}
-$('status').textContent='Test mode: closures are saved in this browser only.';
+function watchLive(){
+  store.watch((r,stale)=>{rows=r;loaded=true;$('status').textContent=stale?'No connection. This list may be out of date.':'Closures are shared with the public page.';render()},
+    (e,ended)=>{console.error(e);$('status').textContent='Closures could not be loaded. Trying again.';if(ended)setTimeout(watchLive,30000)});
+}
+function setAccess(user,admin){
+  canEdit=admin;$('f').hidden=!admin;$('login').hidden=!!user;
+  $('who').hidden=!user;$('whoName').textContent=user?user.email+(admin?'':' is signed in but is not an admin'):'';
+  if(!admin){resetForm();pendingDel=null}
+  render();
+}
+const AUTH_ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/invalid-email':'Enter a valid email.','auth/too-many-requests':'Too many tries. Wait a few minutes, then try again.','auth/network-request-failed':'No connection. Try again.'};
+const authErr=e=>AUTH_ERR[e.code]||'Sign-in failed: '+(e.message||e);
+if(LIVE){
+  $('status').textContent='Loading closures…';$('f').hidden=true;
+  watchLive();
+  store.onUser(({user,admin})=>setAccess(user,admin),e=>{setAccess(null,false);$('loginErr').textContent=authErr(e)});
+  $('login').addEventListener('submit',async e=>{
+    e.preventDefault();$('loginErr').textContent='';$('signIn').disabled=true;
+    try{await store.signIn($('email').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('loginErr').textContent=authErr(x)}
+    $('signIn').disabled=false;
+  });
+  $('forgot').addEventListener('click',async()=>{
+    const m=$('email').value.trim();if(!m){$('loginErr').textContent='Enter your email first.';return}
+    try{await store.resetPassword(m);$('loginErr').textContent='If that email has an account, a reset link is on its way.'}catch(x){$('loginErr').textContent=authErr(x)}
+  });
+  $('signOut').addEventListener('click',()=>store.signOut());
+}else{
+  try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{rows=[]}
+  $('status').textContent='Test mode: closures are saved in this browser only.';
+}
 render();loadMaps();
 }
 </script>
