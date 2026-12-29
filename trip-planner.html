@@ -90,7 +90,7 @@
 <script>
 {
 const $=i=>document.getElementById(i);
-const{KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin}=window.closures;
+const{KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch}=window.closures;
 const{findPlaces,searchPlaces,getRoutes,onRoute,simulate,betterStart,toAbs,fromAbs}=window.routes;
 let rows=[],skipped=0,loaded=false,loadError=false;
 let trip=null,pick=0,map=null,layer=null,markers=new Map(),busy=false,ownTime=false;
@@ -281,9 +281,12 @@ function draw(items,routes,fit){
     L.marker(p,{title:n,alt:n,icon:L.divIcon({className:'',html:'<div class="end">'+t+'</div>',iconSize:[26,26],iconAnchor:[13,13]})}).bindTooltip(el('span','',n)).addTo(layer);
   for(const x of items){
     if(!mapped(x.c))continue;
+    const s=stretch(x.c,x.group);if(s)s.addTo(layer).on('click',()=>markers.get(x.c.id)?.openPopup());
     const m=pin(x.c,x.group).addTo(layer),b=el('div');
     b.append(el('strong','',x.c.road),el('div','',x.c.site||''),el('div','next',x.label+'. '+x.next));
-    m.bindPopup(b);m.on('click',()=>highlight(x.c.id));markers.set(x.c.id,m);
+    m.bindPopup(b);m.on('click',()=>highlight(x.c.id));
+    m.zoomTo=()=>s?map.fitBounds(s.getBounds(),{padding:[50,50],maxZoom:14}):map.setView(m.getLatLng(),Math.max(map.getZoom(),11));
+    markers.set(x.c.id,m);
   }
   $('legend').replaceChildren(...[...GROUPS,['later','Near your route']].filter(([g])=>items.some(x=>x.group===g&&mapped(x.c))).map(([g,t])=>{const li=el('li'),p=el('span','pin p-'+g,MARK[g]);p.setAttribute('aria-hidden','true');li.append(p,t);return li}));
   map.invalidateSize();
@@ -293,7 +296,7 @@ function draw(items,routes,fit){
 function highlight(id){document.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));findRow(id)?.classList.add('hit')}
 function showOnMap(id){
   const m=markers.get(id);if(!m)return;
-  highlight(id);$('mapH').scrollIntoView();map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup();
+  highlight(id);$('mapH').scrollIntoView();m.zoomTo();m.openPopup();
 }
 
 $('form').addEventListener('submit',plan);

@@ -47,7 +47,7 @@
 <script>
 {
 const $=i=>document.getElementById(i);
-const{KEY,mode,now,fmtDate,fmtT,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin}=window.closures;
+const{KEY,mode,now,fmtDate,fmtT,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch}=window.closures;
 let rows=[],skipped=0,loaded=false,loadError=false,map=null,pins=null,markers=new Map(),fitted=false;
 
 async function refresh(){
@@ -111,14 +111,14 @@ function drawPins(vis,isToday){
   $('legend').hidden=!map;
   if(!map)return;
   const want=vis.filter(x=>mapped(x.c)),ids=new Set(want.map(x=>x.c.id));
-  for(const[id,m]of markers)if(!ids.has(id)){m.remove();markers.delete(id)}
+  for(const[id,m]of markers)if(!ids.has(id)){m.line&&m.line.remove();m.remove();markers.delete(id)}
   for(const x of want){
-    const{c,group,label,next}=x,key=[group,c.lat,c.lng].join();
+    const{c,group,label,next}=x,key=[group,c.lat,c.lng,c.endLat,c.endLng,c.path?.length].join();
     let m=markers.get(c.id);
-    if(m&&m.key!==key){m.remove();m=null}
+    if(m&&m.key!==key){m.line&&m.line.remove();m.remove();m=null}
     if(!m){
       m=pin(c,group).addTo(pins);
-      m.key=key;m.bindPopup(el('div'));m.on('click',()=>highlight(c.id));markers.set(c.id,m);
+      m.key=key;m.line=stretch(c,group);m.line&&m.line.addTo(pins).on('click',()=>{highlight(c.id);markers.get(c.id)?.openPopup()});m.bindPopup(el('div'));m.on('click',()=>highlight(c.id));markers.set(c.id,m);
     }
     const box=m.getPopup().getContent();
     box.replaceChildren(el('strong','',c.road),el('div','',c.site||''),el('div','',[label,next].filter(Boolean).join('. ')));
@@ -132,7 +132,8 @@ function highlight(id){
 function showOnMap(id){
   const m=markers.get(id);if(!m)return;
   highlight(id);$('mapH').scrollIntoView();
-  map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup();
+  if(m.line)map.fitBounds(m.line.getBounds(),{padding:[50,50],maxZoom:14});else map.setView(m.getLatLng(),Math.max(map.getZoom(),11));
+  m.openPopup();
 }
 
 $('q').addEventListener('input',render);

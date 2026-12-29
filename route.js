@@ -1,6 +1,6 @@
-// Places, routes and closure matching for trip-planner.html.
+// Places, routes and closure matching. Used by trip-planner.html and admin.html.
 {
-const{utc,addDays,windows,hm,periods,mapped}=window.closures;
+const{utc,addDays,windows,hm,periods,mapped,isStretch,line,lineKm,toSegment,dist}=window.closures;
 
 // ---- Places ----
 // Main towns and passes (OpenStreetMap positions): name, dzongkhag, lat, lng, other spellings
@@ -45,15 +45,6 @@ async function searchPlaces(text){
 }
 
 // ---- Geometry ----
-const RAD=Math.PI/180;
-// Distance in km from p to the line a-b, and how far along it (0 to 1). Points are [lat,lng].
-function toSegment(p,a,b){
-  const kx=111.32*Math.cos(p[0]*RAD),ky=110.95;
-  const ax=(a[1]-p[1])*kx,ay=(a[0]-p[0])*ky,dx=(b[1]-a[1])*kx,dy=(b[0]-a[0])*ky,len=dx*dx+dy*dy;
-  const t=len?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len)):0;
-  return{km:Math.hypot(ax+t*dx,ay+t*dy),t};
-}
-const dist=(a,b)=>toSegment(a,b,b).km;
 function nearest(p,pts){
   let best={km:Infinity};
   for(let i=1;i<pts.length;i++){const s=toSegment(p,pts[i-1],pts[i]);if(s.km<best.km)best={km:s.km,i,t:s.t}}
@@ -96,21 +87,42 @@ function goesAbroad(pts){
 
 // ---- Routes (Valhalla on OpenStreetMap data, free, at most one request a second) ----
 const oops=m=>Object.assign(new Error(m),{userMessage:m});
-async function getRoutes(from,to){
-  const ask={locations:[from,to].map(p=>({lat:p.lat,lon:p.lng})),costing:'auto',units:'kilometers',alternates:2,
-    costing_options:{auto:{country_crossing_penalty:43200}}}; // keeps routes inside Bhutan when a road exists
-  const r=await fetch('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(ask)),{signal:AbortSignal.timeout(30000)});
+async function ask(from,to,more){
+  const q={locations:[from,to].map(p=>({lat:p.lat,lon:p.lng})),costing:'auto',units:'kilometers',
+    costing_options:{auto:{country_crossing_penalty:43200}},...more}; // keeps routes inside Bhutan when a road exists
+  const r=await fetch('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(q)),{signal:AbortSignal.timeout(30000)});
   const j=await r.json().catch(()=>({}));
   if(r.status===429)throw oops('The route service is busy. Try again in a minute.');
   if(!r.ok||!j.trip){
     if(r.status===400)throw oops('No road route was found between these places. Try the nearest town.');
     throw new Error('Route service '+r.status);
   }
+  return j;
+}
+async function getRoutes(from,to){
+  const j=await ask(from,to,{alternates:2});
   const all=[j.trip,...(j.alternates||[]).map(a=>a.trip)].map(t=>build(t,from,to));
   // Any route inside Bhutan comes first. One through India is only worth showing if it is quicker.
   const home=all.filter(x=>!x.india),abroad=all.filter(x=>x.india).sort((a,b)=>a.minutes-b.minutes);
   home.sort((a,b)=>a.minutes-b.minutes);
   return home.length?[...home,...abroad.filter(x=>x.minutes<home[0].minutes).slice(0,1)]:abroad.slice(0,1);
+}
+// Drops points that a straight line would pass within tol km of
+function simplify(pts,tol){
+  const keep=new Uint8Array(pts.length),todo=[[0,pts.length-1]];keep[0]=keep[pts.length-1]=1;
+  while(todo.length){
+    const[a,b]=todo.pop();let far=0,at=0;
+    for(let i=a+1;i<b;i++){const d=toSegment(pts[i],pts[a],pts[b]).km;if(d>far){far=d;at=i}}
+    if(far>tol){keep[at]=1;todo.push([a,at],[at,b])}
+  }
+  return pts.filter((_,i)=>keep[i]);
+}
+// The road between the two ends of a closed stretch, small enough to save with the closure
+async function roadBetween(from,to){
+  const t=(await ask(from,to)).trip,pts=decode(t.legs[0].shape);
+  let tol=.01,path=simplify(pts,tol);
+  while(path.length>1500)path=simplify(pts,tol*=2);
+  return{path:path.map(p=>p.map(x=>+x.toFixed(5))),km:t.summary.length,off:Math.max(dist([from.lat,from.lng],pts[0]),dist([to.lat,to.lng],pts.at(-1)))};
 }
 function build(t,from,to){
   const leg=t.legs[0],pts=decode(leg.shape),mins=new Float64Array(pts.length),names={};
@@ -134,14 +146,35 @@ const toAbs=(date,min)=>+utc(date)/6e4+min;
 const fromAbs=a=>({date:new Date(Math.floor(a/1440)*864e5).toISOString().slice(0,10),min:((a%1440)+1440)%1440});
 const lastEnd=c=>c.kind==='once'?toAbs(c.openDate,hm(c.openTime)):toAbs(c.to,Math.max(...windows(c).map(w=>hm(w.open))));
 
+const driveAt=(route,s)=>route.mins[s.i-1]+(route.mins[s.i]-route.mins[s.i-1])*s.t;
+// The part of a closed stretch that the route drives along, as minutes from the start.
+// Only touching it at a junction doesn't count, but leaves it close enough for the "check these" list.
+function overlap(c,route){
+  const l=line(c),total=lineKm(l),step=Math.max(.1,total/200),tight=c.path?.1:ON;
+  let km=Infinity,shared=0,a=Infinity,b=-Infinity;
+  const look=p=>{
+    const s=nearest(p,route.pts);km=Math.min(km,s.km);
+    if(s.km<=tight){const d=driveAt(route,s);shared+=step;a=Math.min(a,d);b=Math.max(b,d)}
+  };
+  // Without a saved path only the two ends are known to be on the road
+  if(!c.path){look(l[0]);look(l[1]);return shared?{km,drive:a,through:b-a}:{km}}
+  let left=0;look(l[0]);
+  for(let i=1;i<l.length;i++){
+    const d=dist(l[i-1],l[i]);let at=left;
+    for(;at<=d&&d;at+=step)if(at)look([0,1].map(k=>l[i-1][k]+(l[i][k]-l[i-1][k])*at/d));
+    left=at-d;
+  }
+  return shared>Math.min(.4,total/2)?{km,drive:a,through:b-a}:{km};
+}
 // on: closures to drive through, in order. near: ones close by, or with no location, that a person should check.
 function onRoute(route,rows,start){
   const on=[],near=[];
   for(const c of rows){
     if(lastEnd(c)<=start)continue;
     if(!mapped(c)){near.push({c,km:null});continue}
-    const s=nearest([c.lat,c.lng],route.pts);
-    if(s.km<=ON)on.push({c,drive:route.mins[s.i-1]+(route.mins[s.i]-route.mins[s.i-1])*s.t});
+    const s=isStretch(c)?overlap(c,route):nearest([c.lat,c.lng],route.pts);
+    if(s.drive!=null)on.push({c,drive:s.drive,through:s.through});
+    else if(s.km<=ON&&!isStretch(c))on.push({c,drive:driveAt(route,s),through:0});
     else if(s.km<=NEAR)near.push({c,km:s.km});
   }
   on.sort((a,b)=>a.drive-b.drive);near.sort((a,b)=>(a.km??99)-(b.km??99));
@@ -159,17 +192,18 @@ function spans(c,date,days){
   }
   return out;
 }
+// through is the driving time inside a closed stretch: the road must stay open until you are out.
 // Drives the route from a start time. Waiting at one closure makes you later at the next.
 function simulate(on,start,minutes){
   let wait=0;
-  const stops=on.map(({c,drive})=>{
+  const stops=on.map(({c,drive,through})=>{
     const arrive=start+drive+wait,margin=Math.min(90,Math.max(15,drive*.15));
     // A one-off closure can last for weeks, so its end is read from the entry itself
     const list=c.kind==='once'?[[toAbs(c.closeDate,hm(c.closeTime)),toAbs(c.openDate,hm(c.openTime))]]
       :spans(c,c.from>fromAbs(arrive).date?c.from:addDays(fromAbs(arrive).date,-1),4);
     const cur=list.find(([a,b])=>arrive>=a&&arrive<b);
     if(cur){const w=cur[1]-arrive;wait+=w;return{c,arrive,group:'closed',opens:cur[1],wait:w}}
-    const span=list.find(([a,b])=>a<=arrive+margin&&b>arrive-margin);
+    const span=list.find(([a,b])=>a<=arrive+through+margin&&b>arrive-margin);
     if(span)return{c,arrive,group:'soon',span};
     return{c,arrive,group:'open',nextClose:list.find(([a])=>a>arrive)?.[0]};
   });
@@ -192,5 +226,5 @@ function betterStart(on,start,minutes,from){
   }
   return null;
 }
-window.routes={findPlaces,searchPlaces,getRoutes,onRoute,simulate,betterStart,toAbs,fromAbs};
+window.routes={roadBetween,findPlaces,searchPlaces,getRoutes,onRoute,simulate,betterStart,toAbs,fromAbs};
 }

@@ -1,4 +1,4 @@
-// Closure times, table and map parts shared by index.html and trip-planner.html.
+// Closure times, table and map parts shared by the pages.
 {
 // ---- Time (Bhutan is UTC+6, no daylight saving) ----
 function now(){
@@ -89,10 +89,39 @@ function warning({loaded,loadError,skipped}){
 const MARK={closed:'✕',soon:'!',open:'✓',later:'•'};
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 const mapped=c=>Number.isFinite(c.lat)&&Number.isFinite(c.lng);
+// ---- Stretches ----
+const RAD=Math.PI/180;
+// Distance in km from p to the line a-b, and how far along it (0 to 1). Points are [lat,lng].
+function toSegment(p,a,b){
+  const kx=111.32*Math.cos(p[0]*RAD),ky=110.95;
+  const ax=(a[1]-p[1])*kx,ay=(a[0]-p[0])*ky,dx=(b[1]-a[1])*kx,dy=(b[0]-a[0])*ky,len=dx*dx+dy*dy;
+  const t=len?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len)):0;
+  return{km:Math.hypot(ax+t*dx,ay+t*dy),t};
+}
+const dist=(a,b)=>toSegment(a,b,b).km;
+const lineKm=l=>l.reduce((s,p,i)=>i?s+dist(l[i-1],p):0,0);
+const isStretch=c=>mapped(c)&&Number.isFinite(c.endLat)&&Number.isFinite(c.endLng);
+// The closed road as points: its saved path, or a straight line when that is missing
+function line(c){
+  const p=c.path;
+  return Array.isArray(p)&&p.length>1&&p.every(x=>Array.isArray(x)&&Number.isFinite(x[0])&&Number.isFinite(x[1]))?p:[[c.lat,c.lng],[c.endLat,c.endLng]];
+}
+// Where the pin goes: the place itself, or halfway along the stretch
+function middle(c){
+  if(!isStretch(c))return[c.lat,c.lng];
+  const l=line(c);let left=lineKm(l)/2;
+  for(let i=1;i<l.length;i++){const d=dist(l[i-1],l[i]);if(d&&left<=d)return[0,1].map(k=>l[i-1][k]+(l[i][k]-l[i-1][k])*left/d);left-=d}
+  return l[0];
+}
+const kmText=km=>(km<10?Math.max(.1,km).toFixed(1).replace(/\.0$/,''):Math.round(km))+' km';
+const stretchText=c=>c.path?'Stretch of about '+kmText(lineKm(line(c))):'Stretch of road';
+const gmaps=c=>isStretch(c)?'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+c.lat+','+c.lng+'&destination='+c.endLat+','+c.endLng
+  :'https://www.google.com/maps/search/?api=1&query='+c.lat+','+c.lng;
+
 function links(c,onShow){
   const b=el('div','links'),s=el('button','','Show on map'),a=el('a','','Google Maps');
   s.type='button';s.addEventListener('click',()=>onShow(c.id));
-  a.href='https://www.google.com/maps/search/?api=1&query='+c.lat+','+c.lng;a.target='_blank';a.rel='noopener';
+  a.href=gmaps(c);a.target='_blank';a.rel='noopener';
   if(onShow)b.append(s);b.append(a);return b;
 }
 // One closure is one tbody, with a row for each time the road closes that day.
@@ -106,7 +135,7 @@ function closure({c,group,label,next,at},{mark,onShow,heading}){
     const tr=el('tr');
     if(!i){
       const th=el('th');th.scope='rowgroup';th.rowSpan=times.length;
-      th.append(el('span','road',c.road));if(c.site)th.append(el('span','sub',c.site));
+      th.append(el('span','road',c.road));if(c.site)th.append(el('span','sub',c.site));if(isStretch(c))th.append(el('span','sub',stretchText(c)));
       if(!heading){const nar=el('div','narrow');nar.append(state());th.append(nar)}
       tr.append(th);
     }
@@ -141,8 +170,11 @@ function baseMap(box){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   return map;
 }
-const pin=(c,group)=>L.marker([c.lat,c.lng],{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
+const COLOR={closed:'#b3261e',soon:'#c07a00',open:'#1b6642',later:'#516070'};
+// The closed stretch as a thick line. Nothing for a single place.
+const stretch=(c,group)=>isStretch(c)&&L.featureGroup([L.polyline(line(c),{color:'#fff',weight:11}),L.polyline(line(c),{color:COLOR[group],weight:7,dashArray:c.path?null:'8 10'})]);
+const pin=(c,group)=>L.marker(middle(c),{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
   icon:L.divIcon({className:'',html:`<div class="pin p-${group}">${MARK[group]}</div>`,iconSize:[24,24],iconAnchor:[12,12]})});
 
-window.closures={KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin};
+window.closures={KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
 }
