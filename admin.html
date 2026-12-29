@@ -320,6 +320,7 @@ function updatePath(){
           $('pathNote').textContent='The road between A and B could not be found. You can still save, and a straight line will be shown.';
         }
         drawPath();
+        if(drawn&&!gmap.getBounds().contains(drawn.getBounds()))gmap.fitBounds(drawn.getBounds(),{padding:[50,50]});
       },1100); // the free route service allows one request a second
     }else $('pathNote').textContent=isLong()?'Set both points to see the closed stretch on the map.':'';
   }
