@@ -26,7 +26,7 @@ header p{margin:6px 0 0;max-width:60ch}
 .stats div{font-size:14px}.stats b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
 main.wrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;padding-block:28px 60px}
 @media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}}
-form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;align-self:start}
+form,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;align-self:start}
 h2{font-size:24px;margin-bottom:14px}
 label{display:block;font-size:14px;font-weight:600;margin:14px 0 4px}
 .hint{font-size:13px;color:var(--mute);font-weight:400}
@@ -92,6 +92,12 @@ li.c h3{margin:0;font-size:18px}
     <button class="main" id="signIn" type="submit">Sign in</button>
   </div>
 </form>
+<section class="panel" id="noAccess" hidden>
+  <h2>This login can't edit closures</h2>
+  <p>You are signed in as <b id="noAccessWho"></b>, which is not on the list of closure admins, so the closure form is hidden.</p>
+  <p>Sign out and use an admin login, or ask the site owner to add this one.</p>
+  <button type="button" id="switchUser">Sign out and use another login</button>
+</section>
 <form id="f" novalidate>
   <h2 id="fTitle">Add a closure</h2>
   <label for="road">Road</label>
@@ -399,7 +405,8 @@ async function loadLive(){
 }
 function setAccess(user,admin){
   canEdit=admin;$('f').hidden=!admin;$('login').hidden=!!user;
-  $('who').hidden=!user;$('whoName').textContent=user?user.email+(admin?'':' is signed in but is not an admin'):'';
+  $('noAccess').hidden=!user||admin;$('noAccessWho').textContent=user?.email||'';
+  $('who').hidden=!user;$('whoName').textContent=user?.email||'';
   if(!admin){resetForm();pendingDel=null}
   render();
 }
@@ -414,7 +421,7 @@ if(LIVE){
     try{await store.signIn($('email').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('loginErr').textContent=authErr(x)}
     $('signIn').disabled=false;
   });
-  $('signOut').addEventListener('click',()=>store.signOut().catch(x=>{$('status').textContent='Could not sign out: '+(x.message||x)}));
+  for(const id of['signOut','switchUser'])$(id).addEventListener('click',()=>store.signOut().catch(x=>{$('status').textContent='Could not sign out: '+(x.message||x)}));
 }else{
   try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{rows=[]}
   $('status').textContent='Test mode: closures are saved in this browser only.';
