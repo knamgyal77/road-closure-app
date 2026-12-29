@@ -248,7 +248,7 @@ function closure({c,group,label,next},isToday,n){
 function sheet(title,items,isToday,n){
   const t=el('table','sheet'),h=el('thead'),r=el('tr');
   t.append(el('caption','vh',title));
-  for(const[name,cls]of[['Road','w-road'],['Close at','w-t'],['Open at','w-t'],['Status','wide w-st'],['Details','wide'],['Location','wide w-map']]){const th=el('th',cls,name);th.scope='col';r.append(th)}
+  for(const[name,cls]of[['Road','w-road'],['Closes at','w-t'],['Opens at','w-t'],['Status','wide w-st'],['Details','wide'],['Location','wide w-map']]){const th=el('th',cls,name);th.scope='col';r.append(th)}
   h.append(r);t.append(h,...items.map(x=>closure(x,isToday,n)));return t;
 }
 function render(){
