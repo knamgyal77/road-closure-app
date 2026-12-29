@@ -14,7 +14,7 @@ The site is plain files with no build step. `vercel.json` holds the Vercel setti
 
 ## Public page
 
-- Shows what is closed now, closing later today and coming up, on a map and in a list.
+- Shows closures in a table with every closing and opening time, the current status and details, plus a map. The period that is closed now is highlighted.
 - Search by road or place, and pick a day of travel to see the closed hours on that day.
 
 ## Both pages
