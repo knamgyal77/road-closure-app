@@ -1,10 +1,38 @@
 # Road closure app (Bhutan)
 
-Admin page for entering road closing and opening times so travellers can plan their journeys.
+Shows travellers when roads close and reopen so they can plan their journeys.
+
+- `index.html`: the front page, view-only for the public. Add `?demo` to the address to see it with example data.
+- `admin.html`: admin page for entering closures, with sign-in. On Vercel its address is `/admin`.
+
+The site is plain files with no build step. `vercel.json` holds the Vercel settings, and it also works on GitHub Pages.
+
+## Admin page
 
 - Add, edit and remove closures: road, block site, location on the map, one-off or daily closed hours, reason, notes.
 - Map: [Leaflet](https://leafletjs.com) with OpenStreetMap tiles (free, no API key). Place search uses [Photon](https://photon.komoot.io).
+
+## Public page
+
+- Shows what is closed now, closing later today and coming up, on a map and in a list.
+- Search by road or place, and pick a day of travel to see the closed hours on that day.
+
+## Both pages
+
 - All times are Bhutan time (UTC+6).
-- Storage is test mode for now: closures are saved in the browser (localStorage) only.
+- Storage is Supabase, through `store.js`. If `supabase-config.js` is set to null, both pages run in test mode: closures are saved in one browser (localStorage) only.
 
 Opened straight from a file (file://), OpenStreetMap blocks its tiles, so the page uses Esri street tiles for local testing.
+
+## Storage and admins
+
+- The tables and access rules are in `supabase/road_closures.sql`. They sit beside the project tracker's tables in the same Supabase project and share its logins.
+- Anyone can read closures. Only logins listed in `road_closure_admins` can change them.
+- To add an admin, create their login if they have none, then run this in the Supabase SQL editor:
+
+  ```sql
+  insert into public.road_closure_admins (user_id)
+  select id from auth.users where email = 'person@example.com';
+  ```
+
+- Supabase pauses a free project after about a week of low use. Resume it from the Supabase dashboard.
