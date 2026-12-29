@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Users: road closure admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+header .top{align-items:end}
+header a{color:inherit}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;overflow-wrap:anywhere}
+main.wrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;align-self:start}
+.panel h2,#people h2{margin:0 0 12px}
+.panel label{margin-top:14px}
+select{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.primary{background:var(--brand);color:var(--brandInk);border-color:transparent;font-size:16px;margin-top:18px}
+button:disabled{opacity:.6;cursor:default}
+.danger{color:var(--red)}
+.note{font-size:14px;color:var(--mute);margin:0 0 8px}
+.err{color:var(--red);font-size:14px;margin:10px 0 0}.err:empty,#said:empty{display:none}
+#said{margin:0 0 12px;font-weight:600}
+#fresh{border-left:6px solid var(--gold);margin-bottom:20px}
+#fresh dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0}
+#fresh dt{color:var(--mute)}#fresh dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#fresh code{font:600 17px ui-monospace,Consolas,monospace;user-select:all}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#people ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+#people li{display:grid;grid-template-columns:minmax(0,1fr) 170px 250px;gap:10px 16px;align-items:center;padding:14px 16px}
+#people li+li{border-top:1px solid var(--line)}
+@media(max-width:1080px){#people li{grid-template-columns:minmax(0,1fr)}#people select{max-width:260px}}
+@media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <div>
+    <h1>Users</h1>
+    <p id="clock">People who can add road closures. <a href="admin.html">Back to closures</a></p>
+  </div>
+  <div class="who" id="who" hidden><span id="whoName"></span><button type="button" id="signOut">Sign out</button></div>
+</div></header>
+<main class="wrap">
+  <p id="gate" style="grid-column:1/-1">Checking your sign-in…</p>
+  <form class="panel" id="f" novalidate hidden>
+    <h2>Add a user</h2>
+    <label for="name">Name</label><input id="name" maxlength="100" autocomplete="off">
+    <label for="email">Email</label><input id="email" type="email" autocomplete="off">
+    <label for="role">Access</label>
+    <select id="role"><option value="editor">Editor</option><option value="admin">Admin</option></select>
+    <p class="note" style="margin-top:8px">Editors add, change and remove closures. Admins can also manage users.</p>
+    <p class="err" id="err" role="alert"></p>
+    <button class="primary" id="add">Add user</button>
+  </form>
+  <section id="people" hidden>
+    <div class="panel" id="fresh" tabindex="-1" hidden></div>
+    <h2>People with access</h2>
+    <p id="said" role="status"></p>
+    <ul id="list"></ul>
+  </section>
+</main>
+<script src="supabase-config.js"></script>
+<script src="store.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),store=window.closureStore;
+const ROLES={editor:'Editor',admin:'Admin'};
+let users=[],asking=null,busy=false;
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const day=s=>new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Thimphu'});
+function button(text,run,cls){const b=el('button',cls,text);b.type='button';b.disabled=busy;b.addEventListener('click',run);return b}
+
+function render(){
+  $('add').disabled=busy;
+  $('list').replaceChildren(...users.map(u=>{
+    const li=el('li'),who=el('div'),name=u.name||u.email;li.dataset.id=u.id;
+    who.append(el('span','road',name+(u.me?' (you)':'')));
+    if(u.name)who.append(el('span','sub',u.email));
+    who.append(el('span','sub',u.lastSignIn?'Last signed in '+day(u.lastSignIn):'Has not signed in yet'));
+    li.append(who);
+    if(u.me){li.append(el('div','',ROLES[u.role]));return li}
+    const s=el('select');s.setAttribute('aria-label','Access for '+name);s.disabled=busy;
+    for(const[v,t]of Object.entries(ROLES)){const o=el('option','',t);o.value=v;o.selected=v===u.role;s.append(o)}
+    s.addEventListener('change',()=>act('role',{id:u.id,role:s.value},name+' is now '+(s.value==='admin'?'an admin.':'an editor.')));
+    const acts=el('div','acts'),ask=k=>()=>{asking=k&&{id:u.id,k};render();findRow(u.id)?.querySelector('.acts button')?.focus()};
+    if(asking?.id===u.id){
+      acts.append(asking.k==='remove'?button('Yes, remove',()=>act('remove',{id:u.id},name+' can no longer edit closures.'),'danger')
+        :button('Yes, replace password',async()=>{const r=await act('password',{id:u.id});if(r)showLogin(name,u.email,r.password,'New password made')}));
+      acts.append(button('Cancel',ask(null)));
+    }else{
+      if(u.canReset)acts.append(button('New password',ask('password')));
+      acts.append(button('Remove',ask('remove'),'danger'));
+    }
+    li.append(s,acts);return li;
+  }));
+}
+const findRow=id=>[...$('list').children].find(e=>e.dataset.id===id);
+async function load(){users=(await store.users('list')).users;render()}
+// Runs one change, then reads the list again. Returns null when it failed.
+async function act(action,body,done){
+  busy=true;asking=null;$('said').textContent='';$('err').textContent='';render();
+  let r=null;
+  try{r=await store.users(action,body);if(done)$('said').textContent=done}
+  catch(e){console.error(e);$(action==='add'?'err':'said').textContent=e.message}
+  try{await load()}catch(e){console.error(e);$('said').textContent+=' The list could not be refreshed.'}
+  busy=false;render();return r;
+}
+// A starting password is shown once and never stored
+function showLogin(name,email,password,title){
+  const box=$('fresh'),dl=el('dl'),dd=el('dd'),url=new URL('admin.html',location.href).href.replace(/\.html$/,location.protocol==='file:'||location.host.endsWith('github.io')?'.html':'');
+  dd.append(el('code','',password));
+  dl.append(el('dt','','Page'),el('dd','',url),el('dt','','Email'),el('dd','',email),el('dt','','Password'),dd);
+  const copy=button('Copy all',async()=>{
+    try{await navigator.clipboard.writeText('Road closure admin: '+url+'\nEmail: '+email+'\nPassword: '+password);copy.textContent='Copied'}
+    catch{copy.textContent='Copy it by hand'}
+  });
+  const acts=el('div','acts');acts.append(copy,button('Done',()=>{box.replaceChildren();box.hidden=true}));
+  box.replaceChildren(el('h2','',title),el('p','note','Give these to '+name+' privately. The password is shown only now. They can change it after signing in.'),dl,acts);
+  acts.querySelectorAll('button').forEach(b=>b.disabled=false);
+  box.hidden=false;box.focus();
+}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const name=$('name').value.trim(),email=$('email').value.trim();
+  if(!name){$('err').textContent="Enter the person's name.";return $('name').focus()}
+  if(!/^\S+@\S+\.\S+$/.test(email)){$('err').textContent='Enter a valid email address.';return $('email').focus()}
+  const r=await act('add',{name,email,role:$('role').value});
+  if(!r)return;
+  $('f').reset();
+  if(r.password)showLogin(name,email,r.password,name+' was added');
+  else $('said').textContent=name+' was added. This email already has a login, so they sign in with the password they already use.';
+});
+$('signOut').addEventListener('click',()=>store.signOut().catch(e=>{$('said').textContent='Could not sign out: '+e.message}));
+function gate(...x){$('gate').replaceChildren(...x);$('gate').hidden=!x.length}
+const toAdmin=t=>{const a=el('a','',t);a.href='admin.html';return a};
+if(!store?.configured)gate('Users can be managed only when the site is connected to its database.');
+else store.onUser(async({user,role})=>{
+  $('who').hidden=!user;$('whoName').textContent=user?.email||'';
+  const ok=role==='admin';$('f').hidden=$('people').hidden=!ok;users=[];$('fresh').replaceChildren();$('fresh').hidden=true;render();
+  if(!user)return gate(toAdmin('Sign in on the admin page'),' first, then come back here.');
+  if(!ok)return gate('This login can\'t manage users. ',toAdmin('Back to closures'));
+  gate('Loading users…');
+  try{await load();gate()}catch(e){console.error(e);gate('The list of users could not be loaded. '+e.message)}
+},e=>{console.error(e);gate('Your sign-in could not be checked. Check your connection and reload the page.')});
+}
+</script>
+</body>
+</html>

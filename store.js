@@ -1,4 +1,4 @@
-// Shared closure storage (Supabase), used by index.html and admin.html.
+// Shared closure storage (Supabase), used by every page.
 // Reading is a plain request, so travellers don't download the Supabase library.
 {
 const cfg=window.SUPABASE_CONFIG;
@@ -7,7 +7,7 @@ const LIB_HASH='sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+
 const timeout=()=>AbortSignal.timeout(15000);
 
 // The pages use camelCase names and HH:MM times
-const FIELDS={id:'id',road:'road',site:'site',lat:'lat',lng:'lng',reason:'reason',notes:'notes',kind:'kind',
+const FIELDS={id:'id',road:'road',site:'site',lat:'lat',lng:'lng',endLat:'end_lat',endLng:'end_lng',path:'path',reason:'reason',notes:'notes',kind:'kind',
   closeDate:'close_date',closeTime:'close_time',openDate:'open_date',openTime:'open_time',from:'from_date',to:'to_date',windows:'windows'};
 const toRow=c=>Object.fromEntries(Object.entries(FIELDS).map(([a,b])=>[b,c[a]??null]));
 function fromRow(r){
@@ -24,12 +24,12 @@ function watchUser(s){
     const user=session?.user||null;
     if(last===(user?.id??null))return; // token refresh, nothing changed
     last=user?.id??null;
-    if(!user)return onUserChange?.({user:null,admin:false});
+    if(!user)return onUserChange?.({user:null,role:null});
     // Supabase calls made inside this callback can deadlock, so step out of it first
     setTimeout(async()=>{
       try{
-        const a=check(await s.from('road_closure_admins').select('user_id').eq('user_id',user.id).abortSignal(timeout()));
-        if(last===user.id)onUserChange?.({user,admin:a.length>0});
+        const a=check(await s.from('road_closure_admins').select('role').eq('user_id',user.id).abortSignal(timeout()));
+        if(last===user.id)onUserChange?.({user,role:a[0]?.role??null});
       }catch(e){last=undefined;onUserError?.(e)}
     });
   });
@@ -63,10 +63,18 @@ window.closureStore={
   },
   async save(id,c){const s=await client();check(await s.from('road_closures').upsert(toRow({...c,id})).abortSignal(timeout()))},
   async remove(id){const s=await client();check(await s.from('road_closures').delete().eq('id',id).abortSignal(timeout()))},
-  // Calls back with {user, admin} on every sign-in change
+  // Calls back with {user, role} (role is admin, editor or null) on every sign-in change
   onUser(cb,onError){onUserChange=cb;onUserError=onError;client().catch(onError)},
   async signIn(email,password){const s=await client();check(await s.auth.signInWithPassword({email,password}))},
   // 'local' keeps the same login signed in to the project tracker
-  async signOut(){const s=await client();check(await s.auth.signOut({scope:'local'}))}
+  async signOut(){const s=await client();check(await s.auth.signOut({scope:'local'}))},
+  async changePassword(password){const s=await client();check(await s.auth.updateUser({password}))},
+  // Managing users needs a secret key, so it runs in the road-closure-users function
+  async users(action,body={}){
+    const s=await client(),{data,error}=await s.functions.invoke('road-closure-users',{body:{...body,action},signal:timeout()});
+    if(!error)return data;
+    const said=await error.context?.json?.().catch(()=>null);
+    throw new Error(said?.error||'The server is not answering. Try again.');
+  }
 };
 }

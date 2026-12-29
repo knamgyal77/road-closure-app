@@ -9,83 +9,16 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f8fa,#0f171f);--card:light-dark(#ffffff,#17222d);--ink:light-dark(#16222e,#e8eef4);--mute:light-dark(#516070,#a6b4c2);--line:light-dark(#d3dce5,#2f3e4d);
-  --brand:light-dark(#143d59,#12344c);--brandInk:#ffffff;--gold:#f4b03e;--focus:light-dark(#1769aa,#7dbdf0);
-  --red:light-dark(#b3261e,#ff9488);--redBg:light-dark(#fdeae8,#40201f);--soon:light-dark(#855000,#f4bd5f);--soonBg:light-dark(#fff1d6,#372a12);--ok:light-dark(#1b6642,#7fd3a2);--okBg:light-dark(#e3f3ea,#153325);--laterBg:light-dark(#e8eef4,#243240)}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:var(--brand);color:var(--brandInk);border-bottom:4px solid var(--gold)}
-header .wrap{padding-block:24px 20px}
-h1{font-size:clamp(28px,5vw,42px)}
-#summary{font-size:19px;font-weight:600;margin:8px 0 0}
-#clock{font-size:15px;margin:2px 0 0}
-.banner{background:var(--soonBg);border-bottom:1px solid var(--line);font-size:15px}
-.banner .wrap{padding-block:12px}
-main.wrap{padding-block:20px 48px}
-#map{height:min(64vh,520px);border-radius:12px;border:1px solid var(--line);background:var(--card);isolation:isolate}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:10px 0 0;padding:0;list-style:none}
-.legend li{display:flex;align-items:center;gap:6px}
-.pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 13px/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.p-closed{background:#b3261e}.p-soon{background:#855000}.p-open{background:#1b6642}.p-later{background:#516070}
-.legend .pin{width:20px;height:20px;font-size:11px;box-shadow:none}
-.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.tools div{flex:1 1 150px;max-width:340px}
-label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
-input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
-button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-input:focus-visible,button:focus-visible,a:focus-visible,.leaflet-marker-icon:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-h2{font-size:22px;margin:28px 0 10px}
-.sheet{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.sheet th,.sheet td{text-align:left;vertical-align:top;padding:12px 14px;font-weight:400;overflow-wrap:anywhere}
-.sheet thead th{background:var(--brand);color:var(--brandInk);font-size:14px;font-weight:600;padding-block:10px;white-space:nowrap}
-.sheet tbody tr:first-child>*{border-top:1px solid var(--line)}
-.sheet .t{border-left:1px solid var(--line);white-space:nowrap}
-.sheet tr:not(:first-child)>.t{border-top:1px solid var(--line)}
-.sheet .t+.t+td{border-left:1px solid var(--line)}
-.time{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
-.t small{display:block;font-size:13px;color:var(--mute)}
-.is-now .t{background:var(--redBg)}.is-now .time{color:var(--red)}
-.is-past .time{color:var(--mute);font-weight:400}
-.road{display:block;font-size:17px;font-weight:600;line-height:1.3}
-.sub{display:block;font-size:14px;color:var(--mute)}
-.notes{display:block;font-size:14px;margin-top:4px;white-space:pre-line}
-.chip{display:inline-block;font-size:14px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap}
-.k-closed{color:var(--red);background:var(--redBg)}.k-soon{color:var(--soon);background:var(--soonBg)}.k-open{color:var(--ok);background:var(--okBg)}.k-later{color:var(--mute);background:var(--laterBg)}
-.next{display:block;font-size:14px;margin-top:3px}
-.hit th[scope=rowgroup]{box-shadow:inset 4px 0 var(--gold)}
-.links{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
-.links button{min-height:36px;padding:0 12px;white-space:nowrap}
-.links a{color:inherit;font-size:14px;padding:9px 0}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.narrow{display:none}
-@media(min-width:861px){.sheet{table-layout:fixed}.w-road{width:26%}.w-t{width:11%}.w-st{width:18%}.w-map{width:14%}}
-@media(max-width:860px){
-  .wide{display:none}.narrow{display:block;margin-top:6px}tr.narrow{display:table-row}
-  .sheet{table-layout:fixed}.w-t{width:27%}
-  .sheet th,.sheet td{padding:10px}
-  .sheet .t{padding-inline:8px}
-  .sheet .more td{border-top:1px dashed var(--line);padding-block:8px}
-  .more .sub{display:inline}.more .sub+.sub::before{content:" · "}
-  .time{font-size:16px}
-  #map{height:44vh;min-height:260px}
-}
-@media(max-width:380px){.sheet .w-t{width:30%}.sheet .t{padding-inline:6px}.time{font-size:15px}.t small{white-space:normal}}
-.empty{padding:24px 0;color:var(--mute)}
-footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
-footer .wrap{padding-block:18px 32px}
-footer p{margin:0 0 6px;max-width:75ch}
-footer a{color:inherit}
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header><div class="wrap">
-  <h1>Road closures in Bhutan</h1>
-  <p id="summary" aria-live="polite">Loading closures…</p>
-  <p id="clock"></p>
+<header><div class="wrap top">
+  <div>
+    <h1>Road closures in Bhutan</h1>
+    <p id="summary" aria-live="polite">Loading closures…</p>
+    <p id="clock"></p>
+  </div>
+  <a class="go" id="planner" href="trip-planner.html">Trip Planner</a>
 </div></header>
 <div class="banner" id="banner" hidden><div class="wrap" id="bannerText"></div></div>
 
@@ -110,154 +43,33 @@ footer a{color:inherit}
 
 <script src="supabase-config.js"></script>
 <script src="store.js"></script>
+<script src="closures.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const KEY='roadClosures.v1'; // the key the admin page saves under
-const DEMO=new URLSearchParams(location.search).has('demo');
-const store=window.closureStore,mode=DEMO?'demo':store?.configured?'live':'test';
-let rows=[],loaded=false,loadError=false,map=null,pins=null,markers=new Map(),fitted=false;
+const{KEY,mode,now,fmtDate,fmtT,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch}=window.closures;
+let rows=[],skipped=0,loaded=false,loadError=false,map=null,pins=null,markers=new Map(),fitted=false;
 
-// ---- Time (Bhutan is UTC+6, no daylight saving) ----
-function now(){
-  const d=new Date(Date.now()+6*3600000),iso=d.toISOString();
-  return{date:iso.slice(0,10),stamp:iso.slice(0,16),min:d.getUTCHours()*60+d.getUTCMinutes()};
-}
-const utc=s=>new Date(s+'T00:00:00Z');
-const addDays=(s,n)=>new Date(+utc(s)+n*864e5).toISOString().slice(0,10);
-const hm=t=>{const[a,b]=t.split(':');return +a*60+ +b};
-const fmtDate=s=>utc(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
-const fmtT=t=>{let[h,m]=t.split(':').map(Number);const ap=h<12?'am':'pm';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+' '+ap};
-const gap=min=>{const h=Math.floor(min/60),m=min%60;return[h&&h+' h',m&&m+' min'].filter(Boolean).join(' ')};
-const windows=c=>[...c.windows].sort((a,b)=>a.close.localeCompare(b.close));
-
-// An entry with missing times must never be shown as open, so it is dropped and reported.
-const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s),isTime=s=>/^\d\d:\d\d$/.test(s);
-function valid(c){
-  if(!c||!c.id||!c.road)return false;
-  if(c.kind==='once')return isDate(c.closeDate)&&isTime(c.closeTime)&&isDate(c.openDate)&&isTime(c.openTime);
-  return c.kind==='daily'&&isDate(c.from)&&isDate(c.to)&&Array.isArray(c.windows)&&c.windows.length>0&&c.windows.every(w=>w&&isTime(w.close)&&isTime(w.open));
-}
-
-// Closed periods on one day, in minutes from midnight
-function periods(c,day){
-  if(c.kind==='daily')return day<c.from||day>c.to?[]:windows(c).map(w=>[hm(w.close),hm(w.open)]);
-  if(day<c.closeDate||day>c.openDate)return[];
-  const a=day===c.closeDate?hm(c.closeTime):0,b=day===c.openDate?hm(c.openTime):1440;
-  return b>a?[[a,b]]:[];
-}
-// State right now: group is closed | soon | open | later | ended.
-// label is the short state, next is what happens after it.
-function status(c,n){
-  const at=(day,t)=>fmtT(t)+(day===n.date?'':day===addDays(n.date,1)?' tomorrow':', '+fmtDate(day));
-  const left=(day,t)=>{const m=(utc(day)-utc(n.date))/6e4+hm(t)-n.min;return m<1440?', in '+gap(m):''};
-  const closed=(day,t)=>({group:'closed',label:'Closed now',next:'Opens '+at(day,t)+left(day,t)});
-  const soon=t=>({group:'soon',label:'Open now',next:'Closes '+fmtT(t)+left(n.date,t)});
-  const later=(day,t)=>({group:'later',label:'Coming up',next:'Closes '+at(day,t)});
-  if(c.kind==='once'){
-    if(n.stamp>=c.openDate+'T'+c.openTime)return{group:'ended'};
-    if(n.stamp>=c.closeDate+'T'+c.closeTime)return closed(c.openDate,c.openTime);
-    return c.closeDate===n.date?soon(c.closeTime):later(c.closeDate,c.closeTime);
-  }
-  if(n.date>c.to)return{group:'ended'};
-  const ws=windows(c),first=ws[0];
-  if(n.date<c.from)return later(c.from,first.close);
-  const cur=ws.find(w=>n.min>=hm(w.close)&&n.min<hm(w.open));
-  if(cur)return closed(n.date,cur.open);
-  const next=ws.find(w=>hm(w.close)>n.min);
-  if(next)return soon(next.close);
-  if(n.date===c.to)return{group:'ended'};
-  return{group:'open',label:'Open now',next:'Closes '+at(addDays(n.date,1),first.close)};
-}
-const datesText=c=>c.kind==='once'?'One-off closure':'Every day, '+fmtDate(c.from)+' to '+fmtDate(c.to)+(c.from.slice(0,4)===c.to.slice(0,4)?'':' '+c.to.slice(0,4));
-const minT=m=>m===1440?'midnight':fmtT(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
-const periodText=ps=>ps.map(([a,b])=>a===0&&b===1440?'all day':a===0?'until '+minT(b):b===1440?'from '+minT(a):minT(a)+' to '+minT(b)).join(' and ');
-
-// ---- Data: shared storage when set up, else this browser's test closures ----
-function demoRows(){
-  const t=now().date,at=new Date().toISOString();
-  const x=(id,road,site,lat,lng,reason,notes,when)=>({id,road,site,lat,lng,reason,notes,updatedAt:at,...when});
-  return[
-    x('d1','Thimphu–Phuentsholing Highway','Near Chukha',27.07,89.56,'Landslide / roadblock','Use the marked waiting area. Emergency vehicles are let through.',{kind:'once',closeDate:addDays(t,-1),closeTime:'18:00',openDate:addDays(t,1),openTime:'10:00'}),
-    x('d2','Gelephu–Trongsa Highway','Near Zhemgang',27.21,90.66,'Road widening / construction','Light vehicles may pass between 12 pm and 1 pm.',{kind:'daily',from:addDays(t,-5),to:addDays(t,20),windows:[{close:'08:30',open:'12:00'},{close:'13:00',open:'17:00'}]}),
-    x('d3','East–West Lateral Road (Trongsa–Bumthang)','Yotong La',27.51,90.58,'Snow or ice','',{kind:'daily',from:addDays(t,-2),to:addDays(t,3),windows:[{close:'19:00',open:'23:30'}]}),
-    x('d4','Paro–Haa Road (Chele La)','Chele La pass',27.37,89.35,'Bridge work','',{kind:'once',closeDate:addDays(t,2),closeTime:'09:00',openDate:addDays(t,2),openTime:'16:00'})
-  ];
-}
-function setRows(all){
-  if(!Array.isArray(all))throw new Error('Unexpected data');
-  rows=all.filter(valid);loaded=true;loadError=false;
-  if(rows.length<all.length)console.warn(all.length-rows.length+' incomplete closure entries were skipped');
-  banner(all.length-rows.length);render();
-}
-function failed(e){console.error(e);loadError=true;banner(0);render()}
 async function refresh(){
   if(loaded)render(); // times move on even while the request is running
-  try{
-    setRows(DEMO?demoRows():mode==='live'?await store.load(now().date):JSON.parse(localStorage.getItem(KEY)||'[]'));
-  }catch(e){failed(e)}
-}
-function banner(skipped){
-  const msg=[];
-  if(loadError)msg.push(loaded?'Could not refresh. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. The page will keep trying.');
-  if(mode==='demo')msg.push('Example data only. These closures are not real.');
-  else if(mode==='test')msg.push('Preview only, not yet for travel planning. This page shows closures saved by the admin page in this same browser.');
-  if(skipped)msg.push(skipped===1?'1 closure has incomplete times and is not shown.':skipped+' closures have incomplete times and are not shown.');
-  $('bannerText').textContent=msg.join(' ');$('banner').hidden=!msg.length;
+  try{({rows,skipped}=await loadClosures());loaded=true;loadError=false}
+  catch(e){console.error(e);loadError=true;skipped=0}
+  const msg=warning({loaded,loadError,skipped});
+  $('bannerText').textContent=msg;$('banner').hidden=!msg;
+  render();
 }
 
 // ---- View ----
-const MARK={closed:'✕',soon:'!',open:'✓',later:'•'};
 const GROUPS=[['closed','Closed now'],['soon','Open now, closes later today'],['open','Open for the rest of today'],['later','Coming up']];
 const ORDER={closed:0,soon:1,open:2,later:3};
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-const mapped=c=>Number.isFinite(c.lat)&&Number.isFinite(c.lng);
 
-function links(c){
-  const b=el('div','links'),s=el('button','','Show on map'),a=el('a','','Google Maps');
-  s.type='button';s.addEventListener('click',()=>showOnMap(c.id));
-  a.href='https://www.google.com/maps/search/?api=1&query='+c.lat+','+c.lng;a.target='_blank';a.rel='noopener';
-  if(map)b.append(s);b.append(a);return b;
-}
-// One closure is one tbody, with a row for each time the road closes that day
-function closure({c,group,label,next},isToday,n){
-  const tb=el('tbody');tb.dataset.id=c.id;
-  const times=c.kind==='daily'?windows(c).map(w=>[[w.close],[w.open]]):[[[c.closeTime,c.closeDate],[c.openTime,c.openDate]]];
-  const state=()=>{const f=document.createDocumentFragment();f.append(el('span','chip k-'+group,label),el('span','next',next));return f};
-  const about=()=>{const f=document.createDocumentFragment();f.append(el('span','sub',datesText(c)));if(c.reason)f.append(el('span','sub',c.reason));if(c.notes)f.append(el('span','notes',c.notes));return f};
-  times.forEach(([close,open],i)=>{
-    const tr=el('tr');
-    if(!i){
-      const th=el('th');th.scope='rowgroup';th.rowSpan=times.length;
-      th.append(el('span','road',c.road));if(c.site)th.append(el('span','sub',c.site));
-      const nar=el('div','narrow');nar.append(state());
-      th.append(nar);tr.append(th);
-    }
-    if(isToday&&c.kind==='daily'&&n.date>=c.from){
-      if(n.min>=hm(open[0]))tr.className='is-past';else if(n.min>=hm(close[0]))tr.className='is-now';
-    }else if(isToday&&group==='closed')tr.className='is-now';
-    for(const[t,d]of[close,open]){const td=el('td','t');td.append(el('span','time',fmtT(t)));if(d)td.append(el('small','',fmtDate(d)));tr.append(td)}
-    if(!i)for(const x of[state(),about(),mapped(c)?links(c):'']){const td=el('td','wide');td.rowSpan=times.length;td.append(x);tr.append(td)}
-    tb.append(tr);
-  });
-  // On a phone the details go in a row of their own, under the times
-  const more=el('tr','narrow more'),td=el('td');td.colSpan=3;td.append(about());if(mapped(c))td.append(links(c));
-  more.append(td);tb.append(more);
-  return tb;
-}
-function sheet(title,items,isToday,n){
-  const t=el('table','sheet'),h=el('thead'),r=el('tr');
-  t.append(el('caption','vh',title));
-  for(const[name,cls]of[['Road','w-road'],['Closes at','w-t'],['Opens at','w-t'],['Status','wide w-st'],['Details','wide'],['Location','wide w-map']]){const th=el('th',cls,name);th.scope='col';r.append(th)}
-  h.append(r);t.append(h,...items.map(x=>closure(x,isToday,n)));return t;
-}
 function render(){
   const n=now(),dayEl=$('day');
   dayEl.min=n.date;
   if(!dayEl.value||dayEl.value<n.date)dayEl.value=n.date;
   const day=dayEl.value,isToday=day===n.date,q=$('q').value.trim().toLowerCase();
   $('today').hidden=isToday;
-  const live=rows.map(c=>({c,...status(c,n),ps:periods(c,day)})).filter(x=>x.group!=='ended');
+  const live=rows.map(c=>({c,...status(c,n),at:n,ps:periods(c,day)})).filter(x=>x.group!=='ended');
 
   const closed=live.filter(x=>x.group==='closed').length,soon=live.filter(x=>x.group==='soon').length;
   $('summary').textContent=loadError&&!loaded?'Closure information is unavailable'
@@ -279,7 +91,7 @@ function render(){
   const out=document.createDocumentFragment();
   const later=x=>x.group==='later';
   for(const[title,items]of isToday?[['Closures today',vis.filter(x=>!later(x))],['Coming up',vis.filter(later)]]:[['Closures on '+fmtDate(day),vis]])
-    if(items.length)out.append(el('h2','',title),sheet(title,items,isToday,n));
+    if(items.length)out.append(el('h2','',title),sheet(title,items,{mark:isToday,onShow:map&&showOnMap}));
   if(!vis.length)out.append(el('p','empty',loadError&&!loaded?'Closure information could not be loaded.'
     :q?'No closures match "'+$('q').value.trim()+'". Try a nearby town or another spelling.'
     :isToday?'No current or upcoming closures have been reported.':'No closures have been reported for '+fmtDate(day)+'.'));
@@ -292,31 +104,21 @@ function render(){
 }
 const findCard=id=>[...document.querySelectorAll('#groups tbody')].find(e=>e.dataset.id===id);
 
-// ---- Map (Leaflet + OpenStreetMap, free, no key) ----
-function initMap(){
-  if(!window.L){$('map').textContent='The map could not load. Closures are still listed on this page.';$('map').style.cssText='height:auto;min-height:0;padding:16px';return}
-  map=L.map('map',{maxBounds:[[26.3,88.3],[28.7,92.6]],minZoom:7}).setView([27.45,90.45],8);
-  // OpenStreetMap blocks its tiles on pages opened straight from a file, so use Esri's there.
-  if(location.protocol==='file:')
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri and contributors'}).addTo(map);
-  else
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
-  pins=L.layerGroup().addTo(map);
-}
+// ---- Map ----
+function initMap(){map=baseMap($('map'));if(map)pins=L.layerGroup().addTo(map)}
 function drawPins(vis,isToday){
   $('legend').replaceChildren(...(isToday?GROUPS:[['closed','Closed all day'],['soon','Closed part of day']]).map(([g,t])=>{const li=el('li');const p=el('span','pin p-'+g,MARK[g]);p.setAttribute('aria-hidden','true');li.append(p,t);return li}));
   $('legend').hidden=!map;
   if(!map)return;
   const want=vis.filter(x=>mapped(x.c)),ids=new Set(want.map(x=>x.c.id));
-  for(const[id,m]of markers)if(!ids.has(id)){m.remove();markers.delete(id)}
+  for(const[id,m]of markers)if(!ids.has(id)){m.line&&m.line.remove();m.remove();markers.delete(id)}
   for(const x of want){
-    const{c,group,label,next}=x,key=[group,c.lat,c.lng].join();
+    const{c,group,label,next}=x,key=[group,c.lat,c.lng,c.endLat,c.endLng,c.path?.length].join();
     let m=markers.get(c.id);
-    if(m&&m.key!==key){m.remove();m=null}
+    if(m&&m.key!==key){m.line&&m.line.remove();m.remove();m=null}
     if(!m){
-      m=L.marker([c.lat,c.lng],{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
-        icon:L.divIcon({className:'',html:`<div class="pin p-${group}">${MARK[group]}</div>`,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(pins);
-      m.key=key;m.bindPopup(el('div'));m.on('click',()=>highlight(c.id));markers.set(c.id,m);
+      m=pin(c,group).addTo(pins);
+      m.key=key;m.line=stretch(c,group);m.line&&m.line.addTo(pins).on('click',()=>{highlight(c.id);markers.get(c.id)?.openPopup()});m.bindPopup(el('div'));m.on('click',()=>highlight(c.id));markers.set(c.id,m);
     }
     const box=m.getPopup().getContent();
     box.replaceChildren(el('strong','',c.road),el('div','',c.site||''),el('div','',[label,next].filter(Boolean).join('. ')));
@@ -330,7 +132,8 @@ function highlight(id){
 function showOnMap(id){
   const m=markers.get(id);if(!m)return;
   highlight(id);$('mapH').scrollIntoView();
-  map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup();
+  if(m.line)map.fitBounds(m.line.getBounds(),{padding:[50,50],maxZoom:14});else map.setView(m.getLatLng(),Math.max(map.getZoom(),11));
+  m.openPopup();
 }
 
 $('q').addEventListener('input',render);
@@ -339,6 +142,7 @@ $('today').addEventListener('click',()=>{$('day').value=now().date;render();$('d
 addEventListener('storage',e=>{if(e.key===KEY)refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 setInterval(refresh,60000);
+if(mode==='demo')$('planner').href+='?demo';
 initMap();refresh();
 }
 </script>
