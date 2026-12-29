@@ -1,4 +1,4 @@
-// Shared closure storage (Supabase), used by index.html and public.html.
+// Shared closure storage (Supabase), used by index.html and admin.html.
 // Reading is a plain request, so travellers don't download the Supabase library.
 {
 const cfg=window.SUPABASE_CONFIG;

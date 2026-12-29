@@ -2,8 +2,10 @@
 
 Shows travellers when roads close and reopen so they can plan their journeys.
 
-- `index.html`: admin page for entering closures.
-- `public.html`: view-only page for the public. Add `?demo` to the address to see it with example data.
+- `index.html`: the front page, view-only for the public. Add `?demo` to the address to see it with example data.
+- `admin.html`: admin page for entering closures, with sign-in. On Vercel its address is `/admin`.
+
+The site is plain files with no build step. `vercel.json` holds the Vercel settings, and it also works on GitHub Pages.
 
 ## Admin page
 
