@@ -120,7 +120,7 @@ function build(t,from,to){
     let total=0;for(let i=a+1;i<=b;i++)total+=dist(pts[i-1],pts[i]);
     let d=0;for(let i=a+1;i<=b;i++){d+=dist(pts[i-1],pts[i]);mins[i]=done+m.time/60*(total?d/total:1)}
     done+=m.time/60;
-    for(const n of m.street_names||[])names[n]=(names[n]||0)+m.length;
+    for(const n of m.street_names||[]){const k=n.replace(/^([A-Z]+)[- ]?(\d+\w?)$/,'$1 $2');names[k]=(names[k]||0)+m.length} // AH-48 and AH48 are one road
   }
   const km=t.summary.length;
   const via=Object.entries(names).filter(([,l])=>l>km*.15).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(' and ');
@@ -129,7 +129,7 @@ function build(t,from,to){
 }
 
 // ---- Closures along a route ----
-const ON=1,NEAR=5; // km from the route line
+const ON=1,NEAR=3; // km from the route line
 const toAbs=(date,min)=>+utc(date)/6e4+min;
 const fromAbs=a=>({date:new Date(Math.floor(a/1440)*864e5).toISOString().slice(0,10),min:((a%1440)+1440)%1440});
 const lastEnd=c=>c.kind==='once'?toAbs(c.openDate,hm(c.openTime)):toAbs(c.to,Math.max(...windows(c).map(w=>hm(w.open))));

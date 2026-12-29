@@ -21,7 +21,7 @@ The site is plain files with no build step. `vercel.json` holds the Vercel setti
 ## Trip Planner
 
 - Finds the driving route between two places in Bhutan and lists the closures on it, in the order the traveller reaches them, with the expected arrival time at each and any waiting.
-- A closure counts as on the route when its location is within 1 km of it. Those within 5 km, or with no location, are listed under "Also check these".
+- A closure counts as on the route when its location is within 1 km of it. Those within 3 km, or with no location, are listed under "Also check these".
 - `route.js` holds the place list, the route request and the matching. Routes come from the free Valhalla server run by FOSSGIS (at most one request a second, credit required). Places outside the built-in list are looked up with Nominatim, only when the traveller asks for a search.
 - Routes stay inside Bhutan when a road exists. A quicker one through India is offered as a second choice.
 
