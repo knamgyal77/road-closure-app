@@ -10,53 +10,70 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#17130e,#f3eee6);--mute:light-dark(#62584c,#b3a897);--line:light-dark(#e4ddd2,#34302b);--card:light-dark(#faf7f2,#1c1a17);--sun:#f6b818;--sunInk:#1a1406;--red:light-dark(#c2361b,#ff7a5c);--ok:light-dark(#2f6b3a,#7fd08d);--soon:light-dark(#8a5a00,#f6c35a)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fa,#0f171f);--card:light-dark(#ffffff,#17222d);--ink:light-dark(#16222e,#e8eef4);--mute:light-dark(#516070,#a6b4c2);--line:light-dark(#d3dce5,#2f3e4d);
+  --brand:light-dark(#143d59,#12344c);--brandInk:#ffffff;--gold:#f4b03e;--focus:light-dark(#1769aa,#7dbdf0);
+  --red:light-dark(#b3261e,#ff9488);--redBg:light-dark(#fdeae8,#40201f);--soon:light-dark(#855000,#f4bd5f);--soonBg:light-dark(#fff1d6,#372a12);--ok:light-dark(#1b6642,#7fd3a2);--okBg:light-dark(#e3f3ea,#153325);--laterBg:light-dark(#e8eef4,#243240)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:var(--sun);color:var(--sunInk)}
+header{background:var(--brand);color:var(--brandInk);border-bottom:4px solid var(--gold)}
 header .wrap{padding-block:24px 20px}
-h1{font-size:clamp(28px,5vw,44px)}
-#summary{font-size:18px;font-weight:600;margin:8px 0 0}
-#clock{font-size:14px;margin:2px 0 0}
-.banner{background:var(--card);border-bottom:1px solid var(--line);font-size:15px}
+h1{font-size:clamp(28px,5vw,42px)}
+#summary{font-size:19px;font-weight:600;margin:8px 0 0}
+#clock{font-size:15px;margin:2px 0 0}
+.banner{background:var(--soonBg);border-bottom:1px solid var(--line);font-size:15px}
 .banner .wrap{padding-block:12px}
-main.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding-block:24px 48px;align-items:start}
-.mapcol{position:sticky;top:20px;order:2}
-#map{height:min(72vh,640px);border-radius:12px;border:1px solid var(--line);background:var(--card);isolation:isolate}
+main.wrap{padding-block:20px 48px}
+#map{height:min(64vh,520px);border-radius:12px;border:1px solid var(--line);background:var(--card);isolation:isolate}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:10px 0 0;padding:0;list-style:none}
 .legend li{display:flex;align-items:center;gap:6px}
-@media(max-width:860px){
-  main.wrap{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:16px}
-  .mapcol{position:static;order:0}
-  #map{height:38vh;min-height:240px}
-}
 .pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 13px/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.p-closed{background:#c2361b}.p-soon{background:#8a5a00}.p-open{background:#2f6b3a}.p-later{background:#5b554c}
+.p-closed{background:#b3261e}.p-soon{background:#855000}.p-open{background:#1b6642}.p-later{background:#516070}
 .legend .pin{width:20px;height:20px;font-size:11px;box-shadow:none}
-.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:10px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.tools div{flex:1 1 150px;max-width:340px}
 label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
-input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
-button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-input:focus-visible,button:focus-visible,a:focus-visible,.leaflet-marker-icon:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-#today{margin-top:10px}
-h2{font-size:21px;margin:28px 0 10px}
-.list{list-style:none;margin:0;padding:0}
-.c{border-top:1px solid var(--line);padding:16px 0}
-.c.hit{background:var(--card);box-shadow:0 0 0 10px var(--card)}
-.c h3{margin:0;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
-.state{font-weight:600;margin:4px 0 0}
-.s-closed{color:var(--red)}.s-soon{color:var(--soon)}.s-open{color:var(--ok)}.s-later{color:var(--mute)}
-.meta{font-size:15px;color:var(--mute);margin:4px 0 0;overflow-wrap:anywhere}
-.notes{margin:8px 0 0;overflow-wrap:anywhere;white-space:pre-line}
-.day{position:relative;height:12px;border-radius:4px;background:var(--line);margin:12px 0 4px}
-.day i{position:absolute;top:0;bottom:0;background:var(--red);border-radius:2px;min-width:3px}
-.day b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
-.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
-.btns{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px}
-.btns a{color:inherit;font-size:14px;padding:12px 0}
+input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+input:focus-visible,button:focus-visible,a:focus-visible,.leaflet-marker-icon:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h2{font-size:22px;margin:28px 0 10px}
+.sheet{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sheet th,.sheet td{text-align:left;vertical-align:top;padding:12px 14px;font-weight:400;overflow-wrap:anywhere}
+.sheet thead th{background:var(--brand);color:var(--brandInk);font-size:14px;font-weight:600;padding-block:10px;white-space:nowrap}
+.sheet tbody tr:first-child>*{border-top:1px solid var(--line)}
+.sheet .t{border-left:1px solid var(--line);white-space:nowrap}
+.sheet tr:not(:first-child)>.t{border-top:1px solid var(--line)}
+.sheet .t+.t+td{border-left:1px solid var(--line)}
+.time{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.t small{display:block;font-size:13px;color:var(--mute)}
+.is-now .t{background:var(--redBg)}.is-now .time{color:var(--red)}
+.is-past .time{color:var(--mute);font-weight:400}
+.road{display:block;font-size:17px;font-weight:600;line-height:1.3}
+.sub{display:block;font-size:14px;color:var(--mute)}
+.notes{display:block;font-size:14px;margin-top:4px;white-space:pre-line}
+.chip{display:inline-block;font-size:14px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.k-closed{color:var(--red);background:var(--redBg)}.k-soon{color:var(--soon);background:var(--soonBg)}.k-open{color:var(--ok);background:var(--okBg)}.k-later{color:var(--mute);background:var(--laterBg)}
+.next{display:block;font-size:14px;margin-top:3px}
+.hit th[scope=rowgroup]{box-shadow:inset 4px 0 var(--gold)}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+.links button{min-height:36px;padding:0 12px;white-space:nowrap}
+.links a{color:inherit;font-size:14px;padding:9px 0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.narrow{display:none}
+@media(min-width:861px){.sheet{table-layout:fixed}.w-road{width:26%}.w-t{width:11%}.w-st{width:18%}.w-map{width:14%}}
+@media(max-width:860px){
+  .wide{display:none}.narrow{display:block;margin-top:6px}tr.narrow{display:table-row}
+  .sheet{table-layout:fixed}.w-t{width:27%}
+  .sheet th,.sheet td{padding:10px}
+  .sheet .t{padding-inline:8px}
+  .sheet .more td{border-top:1px dashed var(--line);padding-block:8px}
+  .more .sub{display:inline}.more .sub+.sub::before{content:" · "}
+  .time{font-size:16px}
+  #map{height:44vh;min-height:260px}
+}
+@media(max-width:380px){.sheet .w-t{width:30%}.sheet .t{padding-inline:6px}.time{font-size:15px}.t small{white-space:normal}}
 .empty{padding:24px 0;color:var(--mute)}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer .wrap{padding-block:18px 32px}
@@ -73,17 +90,16 @@ footer a{color:inherit}
 <div class="banner" id="banner" hidden><div class="wrap" id="bannerText"></div></div>
 
 <main class="wrap">
-  <section class="mapcol" aria-label="Map">
+  <div class="tools">
+    <div><label for="q">Road or place</label><input id="q" type="search" placeholder="e.g. Trongsa"></div>
+    <div><label for="day">Day of travel</label><input id="day" type="date"></div>
+    <button id="today" type="button" hidden>Back to today</button>
+  </div>
+  <div id="groups"></div>
+  <section aria-labelledby="mapH">
+    <h2 id="mapH">Map</h2>
     <div id="map" role="region" aria-label="Map of road closures"></div>
     <ul class="legend" id="legend"></ul>
-  </section>
-  <section aria-label="Closures">
-    <div class="tools">
-      <div><label for="q">Road or place</label><input id="q" type="search" placeholder="e.g. Trongsa"></div>
-      <div><label for="day">Day of travel</label><input id="day" type="date"></div>
-    </div>
-    <button id="today" type="button" hidden>Back to today</button>
-    <div id="groups"></div>
   </section>
 </main>
 <footer><div class="wrap">
@@ -130,32 +146,30 @@ function periods(c,day){
   const a=day===c.closeDate?hm(c.closeTime):0,b=day===c.openDate?hm(c.openTime):1440;
   return b>a?[[a,b]]:[];
 }
-// State right now: group is closed | soon | open | later | ended
+// State right now: group is closed | soon | open | later | ended.
+// label is the short state, next is what happens after it.
 function status(c,n){
-  const until=(day,t)=>{
-    const left=(utc(day)-utc(n.date))/6e4+hm(t)-n.min;
-    return'Closed until '+fmtT(t)+(day===n.date?'':', '+fmtDate(day))+(left<1440?' (reopens in '+gap(left)+')':'');
-  };
+  const at=(day,t)=>fmtT(t)+(day===n.date?'':day===addDays(n.date,1)?' tomorrow':', '+fmtDate(day));
+  const left=(day,t)=>{const m=(utc(day)-utc(n.date))/6e4+hm(t)-n.min;return m<1440?', in '+gap(m):''};
+  const closed=(day,t)=>({group:'closed',label:'Closed now',next:'Opens '+at(day,t)+left(day,t)});
+  const soon=t=>({group:'soon',label:'Open now',next:'Closes '+fmtT(t)+left(n.date,t)});
+  const later=(day,t)=>({group:'later',label:'Coming up',next:'Closes '+at(day,t)});
   if(c.kind==='once'){
     if(n.stamp>=c.openDate+'T'+c.openTime)return{group:'ended'};
-    if(n.stamp>=c.closeDate+'T'+c.closeTime)return{group:'closed',text:until(c.openDate,c.openTime)};
-    return c.closeDate===n.date?{group:'soon',text:'Closes today at '+fmtT(c.closeTime)}
-      :{group:'later',text:'Closes '+fmtDate(c.closeDate)+' at '+fmtT(c.closeTime)};
+    if(n.stamp>=c.closeDate+'T'+c.closeTime)return closed(c.openDate,c.openTime);
+    return c.closeDate===n.date?soon(c.closeTime):later(c.closeDate,c.closeTime);
   }
   if(n.date>c.to)return{group:'ended'};
   const ws=windows(c),first=ws[0];
-  if(n.date<c.from)return{group:'later',text:'Closes from '+fmtDate(c.from)+' at '+fmtT(first.close)};
+  if(n.date<c.from)return later(c.from,first.close);
   const cur=ws.find(w=>n.min>=hm(w.close)&&n.min<hm(w.open));
-  if(cur)return{group:'closed',text:until(n.date,cur.open)};
+  if(cur)return closed(n.date,cur.open);
   const next=ws.find(w=>hm(w.close)>n.min);
-  if(next)return{group:'soon',text:'Open now, closes at '+fmtT(next.close)};
+  if(next)return soon(next.close);
   if(n.date===c.to)return{group:'ended'};
-  return{group:'open',text:'Open for the rest of today, closes tomorrow at '+fmtT(first.close)};
+  return{group:'open',label:'Open now',next:'Closes '+at(addDays(n.date,1),first.close)};
 }
-function whenText(c){
-  if(c.kind==='once')return'Closed '+fmtT(c.closeTime)+', '+fmtDate(c.closeDate)+' to '+fmtT(c.openTime)+', '+fmtDate(c.openDate);
-  return'Closed daily '+windows(c).map(w=>fmtT(w.close)+' to '+fmtT(w.open)).join(' and ')+', '+fmtDate(c.from)+' to '+fmtDate(c.to);
-}
+const datesText=c=>c.kind==='once'?'One-off closure':'Every day, '+fmtDate(c.from)+' to '+fmtDate(c.to)+(c.from.slice(0,4)===c.to.slice(0,4)?'':' '+c.to.slice(0,4));
 const minT=m=>m===1440?'midnight':fmtT(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
 const periodText=ps=>ps.map(([a,b])=>a===0&&b===1440?'all day':a===0?'until '+minT(b):b===1440?'from '+minT(a):minT(a)+' to '+minT(b)).join(' and ');
 
@@ -194,32 +208,48 @@ function banner(skipped){
 
 // ---- View ----
 const MARK={closed:'✕',soon:'!',open:'✓',later:'•'};
-const GROUPS=[['closed','Closed now'],['soon','Closing later today'],['open','Open for the rest of today'],['later','Coming up']];
+const GROUPS=[['closed','Closed now'],['soon','Open now, closes later today'],['open','Open for the rest of today'],['later','Coming up']];
+const ORDER={closed:0,soon:1,open:2,later:3};
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 const mapped=c=>Number.isFinite(c.lat)&&Number.isFinite(c.lng);
 
-function dayBar(ps,nowMin){
-  const f=document.createDocumentFragment(),bar=el('div','day');
-  bar.setAttribute('role','img');bar.setAttribute('aria-label','Closed '+periodText(ps));
-  for(const[a,b]of ps){const i=el('i');i.style.left=a/14.4+'%';i.style.width=(b-a)/14.4+'%';bar.append(i)}
-  if(nowMin!=null){const b=el('b');b.style.left=nowMin/14.4+'%';b.title='Now';bar.append(b)}
-  const s=el('div','scale');s.setAttribute('aria-hidden','true');
-  ['12 am','6 am','12 pm','6 pm','12 am'].forEach(t=>s.append(el('span','',t)));
-  f.append(bar,s);return f;
+function links(c){
+  const b=el('div','links'),s=el('button','','Show on map'),a=el('a','','Google Maps');
+  s.type='button';s.addEventListener('click',()=>showOnMap(c.id));
+  a.href='https://www.google.com/maps/search/?api=1&query='+c.lat+','+c.lng;a.target='_blank';a.rel='noopener';
+  if(map)b.append(s);b.append(a);return b;
 }
-function card({c,group,text,ps},isToday,n){
-  const li=el('li','c');li.dataset.id=c.id;
-  li.append(el('h3','',c.road),el('p','state s-'+group,text),el('p','meta',[c.site,c.reason].filter(Boolean).join(' · ')));
-  if(ps.length)li.append(dayBar(ps,isToday?n.min:null));
-  li.append(el('p','meta',whenText(c)));
-  if(c.notes)li.append(el('p','notes',c.notes));
-  if(mapped(c)){
-    const b=el('div','btns'),s=el('button','','Show on map'),a=el('a','','Open in Google Maps');
-    s.type='button';s.addEventListener('click',()=>showOnMap(c.id));
-    a.href='https://www.google.com/maps/search/?api=1&query='+c.lat+','+c.lng;a.target='_blank';a.rel='noopener';
-    if(map)b.append(s);b.append(a);li.append(b);
-  }
-  return li;
+// One closure is one tbody, with a row for each time the road closes that day
+function closure({c,group,label,next},isToday,n){
+  const tb=el('tbody');tb.dataset.id=c.id;
+  const times=c.kind==='daily'?windows(c).map(w=>[[w.close],[w.open]]):[[[c.closeTime,c.closeDate],[c.openTime,c.openDate]]];
+  const state=()=>{const f=document.createDocumentFragment();f.append(el('span','chip k-'+group,label),el('span','next',next));return f};
+  const about=()=>{const f=document.createDocumentFragment();f.append(el('span','sub',datesText(c)));if(c.reason)f.append(el('span','sub',c.reason));if(c.notes)f.append(el('span','notes',c.notes));return f};
+  times.forEach(([close,open],i)=>{
+    const tr=el('tr');
+    if(!i){
+      const th=el('th');th.scope='rowgroup';th.rowSpan=times.length;
+      th.append(el('span','road',c.road));if(c.site)th.append(el('span','sub',c.site));
+      const nar=el('div','narrow');nar.append(state());
+      th.append(nar);tr.append(th);
+    }
+    if(isToday&&c.kind==='daily'&&n.date>=c.from){
+      if(n.min>=hm(open[0]))tr.className='is-past';else if(n.min>=hm(close[0]))tr.className='is-now';
+    }else if(isToday&&group==='closed')tr.className='is-now';
+    for(const[t,d]of[close,open]){const td=el('td','t');td.append(el('span','time',fmtT(t)));if(d)td.append(el('small','',fmtDate(d)));tr.append(td)}
+    if(!i)for(const x of[state(),about(),mapped(c)?links(c):'']){const td=el('td','wide');td.rowSpan=times.length;td.append(x);tr.append(td)}
+    tb.append(tr);
+  });
+  // On a phone the details go in a row of their own, under the times
+  const more=el('tr','narrow more'),td=el('td');td.colSpan=3;td.append(about());if(mapped(c))td.append(links(c));
+  more.append(td);tb.append(more);
+  return tb;
+}
+function sheet(title,items,isToday,n){
+  const t=el('table','sheet'),h=el('thead'),r=el('tr');
+  t.append(el('caption','vh',title));
+  for(const[name,cls]of[['Road','w-road'],['Closes at','w-t'],['Opens at','w-t'],['Status','wide w-st'],['Details','wide'],['Location','wide w-map']]){const th=el('th',cls,name);th.scope='col';r.append(th)}
+  h.append(r);t.append(h,...items.map(x=>closure(x,isToday,n)));return t;
 }
 function render(){
   const n=now(),dayEl=$('day');
@@ -237,28 +267,30 @@ function render(){
   const last=rows.map(c=>c.updatedAt).filter(s=>s&&!isNaN(Date.parse(s))).sort().pop();
   $('updated').textContent=last?'Closures last changed '+new Date(last).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Thimphu'})+'.':'';
 
-  // Another day shows every closure on that day with its hours, not the state right now.
-  let vis=isToday?live:live.filter(x=>x.ps.length).map(x=>({...x,group:'soon',text:'Closed '+periodText(x.ps)}));
+  // Another day shows every closure on that day, not the state right now.
+  let vis=isToday?live:live.filter(x=>x.ps.length).map(x=>{
+    const all=x.ps[0][0]===0&&x.ps[0][1]===1440,t=periodText(x.ps);
+    return{...x,group:all?'closed':'soon',label:all?'Closed all day':'Closed part of day',next:x.c.kind==='once'&&!all?t[0].toUpperCase()+t.slice(1):''};
+  });
   vis=vis.filter(x=>[x.c.road,x.c.site,x.c.reason].join(' ').toLowerCase().includes(q));
   const starts=x=>x.c.kind==='once'?x.c.closeDate+x.c.closeTime:x.c.from+windows(x.c)[0].close;
-  vis.sort((a,b)=>isToday?starts(a).localeCompare(starts(b)):a.ps[0][0]-b.ps[0][0]);
+  vis.sort((a,b)=>isToday?ORDER[a.group]-ORDER[b.group]||starts(a).localeCompare(starts(b)):a.ps[0][0]-b.ps[0][0]);
 
   const out=document.createDocumentFragment();
-  for(const[g,title]of isToday?GROUPS:[['soon','Closures on '+fmtDate(day)]]){
-    const items=vis.filter(x=>x.group===g);if(!items.length)continue;
-    const ul=el('ul','list');items.forEach(x=>ul.append(card(x,isToday,n)));
-    out.append(el('h2','',title),ul);
-  }
+  const later=x=>x.group==='later';
+  for(const[title,items]of isToday?[['Closures today',vis.filter(x=>!later(x))],['Coming up',vis.filter(later)]]:[['Closures on '+fmtDate(day),vis]])
+    if(items.length)out.append(el('h2','',title),sheet(title,items,isToday,n));
   if(!vis.length)out.append(el('p','empty',loadError&&!loaded?'Closure information could not be loaded.'
     :q?'No closures match "'+$('q').value.trim()+'". Try a nearby town or another spelling.'
     :isToday?'No current or upcoming closures have been reported.':'No closures have been reported for '+fmtDate(day)+'.'));
   // Keep keyboard focus when the minute refresh rebuilds the list
-  const f=document.activeElement,fid=$('groups').contains(f)&&f.closest('li')?.dataset.id,ftag=f?.tagName;
+  const f=document.activeElement,box=$('groups').contains(f)?f.closest('tbody'):null;
+  const fid=box?.dataset.id,fi=box?[...box.querySelectorAll('a,button')].indexOf(f):-1;
   $('groups').replaceChildren(out);
-  if(fid)findCard(fid)?.querySelector(ftag)?.focus({preventScroll:true});
+  if(fid)findCard(fid)?.querySelectorAll('a,button')[fi]?.focus({preventScroll:true});
   drawPins(vis,isToday);
 }
-const findCard=id=>[...document.querySelectorAll('.c')].find(e=>e.dataset.id===id);
+const findCard=id=>[...document.querySelectorAll('#groups tbody')].find(e=>e.dataset.id===id);
 
 // ---- Map (Leaflet + OpenStreetMap, free, no key) ----
 function initMap(){
@@ -272,13 +304,13 @@ function initMap(){
   pins=L.layerGroup().addTo(map);
 }
 function drawPins(vis,isToday){
-  $('legend').replaceChildren(...(isToday?GROUPS:[['soon','Closed for part or all of this day']]).map(([g,t])=>{const li=el('li');const p=el('span','pin p-'+g,MARK[g]);p.setAttribute('aria-hidden','true');li.append(p,t);return li}));
+  $('legend').replaceChildren(...(isToday?GROUPS:[['closed','Closed all day'],['soon','Closed part of day']]).map(([g,t])=>{const li=el('li');const p=el('span','pin p-'+g,MARK[g]);p.setAttribute('aria-hidden','true');li.append(p,t);return li}));
   $('legend').hidden=!map;
   if(!map)return;
   const want=vis.filter(x=>mapped(x.c)),ids=new Set(want.map(x=>x.c.id));
   for(const[id,m]of markers)if(!ids.has(id)){m.remove();markers.delete(id)}
   for(const x of want){
-    const{c,group,text}=x,key=[group,c.lat,c.lng].join();
+    const{c,group,label,next}=x,key=[group,c.lat,c.lng].join();
     let m=markers.get(c.id);
     if(m&&m.key!==key){m.remove();m=null}
     if(!m){
@@ -287,20 +319,17 @@ function drawPins(vis,isToday){
       m.key=key;m.bindPopup(el('div'));m.on('click',()=>highlight(c.id));markers.set(c.id,m);
     }
     const box=m.getPopup().getContent();
-    box.replaceChildren(el('strong','',c.road),el('div','',c.site||''),el('div','',text));
+    box.replaceChildren(el('strong','',c.road),el('div','',c.site||''),el('div','',[label,next].filter(Boolean).join('. ')));
   }
   if(!fitted&&want.length){fitted=true;map.fitBounds(want.map(x=>[x.c.lat,x.c.lng]),{padding:[40,40],maxZoom:10})}
 }
 function highlight(id){
-  document.querySelectorAll('.c.hit').forEach(e=>e.classList.remove('hit'));
-  const li=findCard(id);if(!li)return;
-  li.classList.add('hit');
-  // On a phone the list is below the map, so scrolling would hide the pin just tapped.
-  if(matchMedia('(min-width:861px)').matches)li.scrollIntoView({block:'nearest'});
+  document.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));
+  findCard(id)?.classList.add('hit');
 }
 function showOnMap(id){
   const m=markers.get(id);if(!m)return;
-  highlight(id);$('map').scrollIntoView({block:'nearest'});
+  highlight(id);$('mapH').scrollIntoView();
   map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup();
 }
 

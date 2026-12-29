@@ -6,17 +6,19 @@
 <title>Road closure admin</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<meta name="claude:search" content="An admin page for entering road closures in Bhutan with an OpenStreetMap map: each closure has a road, a block site picked on the map, and closing and opening times, either one-off or repeating daily. Admins add, edit and remove closures and see which roads are closed right now in Bhutan time. Looks like a saffron-banded management console with a form beside a live list.">
+<meta name="claude:search" content="An admin page for entering road closures in Bhutan with an OpenStreetMap map: each closure has a road, a block site picked on the map, and closing and opening times, either one-off or repeating daily. Admins add, edit and remove closures and see which roads are closed right now in Bhutan time. Looks like a navy-banded management console with a form beside a live list.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#17130e,#f3eee6);--mute:light-dark(#62584c,#b3a897);--line:light-dark(#e4ddd2,#34302b);--card:light-dark(#faf7f2,#1c1a17);--sun:#f6b818;--sunInk:#1a1406;--red:light-dark(#c2361b,#ff7a5c);--ok:light-dark(#2f6b3a,#7fd08d);--soon:light-dark(#8a5a00,#f6c35a)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fa,#0f171f);--card:light-dark(#ffffff,#17222d);--ink:light-dark(#16222e,#e8eef4);--mute:light-dark(#516070,#a6b4c2);--line:light-dark(#d3dce5,#2f3e4d);
+  --brand:light-dark(#143d59,#12344c);--brandInk:#ffffff;--gold:#f4b03e;--focus:light-dark(#1769aa,#7dbdf0);
+  --red:light-dark(#b3261e,#ff9488);--redBg:light-dark(#fdeae8,#40201f);--soon:light-dark(#855000,#f4bd5f);--soonBg:light-dark(#fff1d6,#372a12);--ok:light-dark(#1b6642,#7fd3a2);--okBg:light-dark(#e3f3ea,#153325);--laterBg:light-dark(#e8eef4,#243240)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
-header{background:var(--sun);color:var(--sunInk)}
+header{background:var(--brand);color:var(--brandInk);border-bottom:4px solid var(--gold)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 header .wrap{padding-block:28px 24px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(32px,5vw,46px)}
@@ -26,21 +28,21 @@ header p{margin:6px 0 0;max-width:60ch}
 .stats div{font-size:14px}.stats b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
 main.wrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;padding-block:28px 60px}
 @media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}}
-form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;align-self:start}
+form,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;align-self:start}
 h2{font-size:24px;margin-bottom:14px}
 label{display:block;font-size:14px;font-weight:600;margin:14px 0 4px}
 .hint{font-size:13px;color:var(--mute);font-weight:400}
 input,select,textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
 textarea{min-height:70px;resize:vertical}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg label{flex:1;margin:0;text-align:center;padding:10px;cursor:pointer;font-weight:500}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
-.seg label:has(input:checked){background:var(--sun);color:var(--sunInk);font-weight:600}
-.seg label:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:-3px}
+.seg label:has(input:checked){background:var(--brand);color:var(--brandInk);font-weight:600}
+.seg label:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
 button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.main{background:var(--brand);color:var(--brandInk);border-color:var(--brand)}
 button.danger{color:var(--red)}
 .win{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px;align-items:center}
 .win button{padding:0}
@@ -92,6 +94,12 @@ li.c h3{margin:0;font-size:18px}
     <button class="main" id="signIn" type="submit">Sign in</button>
   </div>
 </form>
+<section class="panel" id="noAccess" hidden>
+  <h2>This login can't edit closures</h2>
+  <p>You are signed in as <b id="noAccessWho"></b>, which is not on the list of closure admins, so the closure form is hidden.</p>
+  <p>Sign out and use an admin login, or ask the site owner to add this one.</p>
+  <button type="button" id="switchUser">Sign out and use another login</button>
+</section>
 <form id="f" novalidate>
   <h2 id="fTitle">Add a closure</h2>
   <label for="road">Road</label>
@@ -233,7 +241,7 @@ const mapUrl=p=>'https://www.google.com/maps/search/?api=1&query='+p.lat+','+p.l
 
 // ---- Map (Leaflet + OpenStreetMap, free, no key) ----
 let gmap=null,pick=null,pinLayer=null;
-const COL={closed:'#c2361b',soon:'#d99a00',open:'#2f6b3a',ended:'#8a8378'};
+const COL={closed:'#b3261e',soon:'#c07a00',open:'#1b6642',ended:'#7c8894'};
 function setPick(p,pan){
   if(!gmap)return;
   if(!p||p==='bad'){if(pick){pick.remove();pick=null}return}
@@ -399,7 +407,8 @@ async function loadLive(){
 }
 function setAccess(user,admin){
   canEdit=admin;$('f').hidden=!admin;$('login').hidden=!!user;
-  $('who').hidden=!user;$('whoName').textContent=user?user.email+(admin?'':' is signed in but is not an admin'):'';
+  $('noAccess').hidden=!user||admin;$('noAccessWho').textContent=user?.email||'';
+  $('who').hidden=!user;$('whoName').textContent=user?.email||'';
   if(!admin){resetForm();pendingDel=null}
   render();
 }
@@ -414,7 +423,7 @@ if(LIVE){
     try{await store.signIn($('email').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('loginErr').textContent=authErr(x)}
     $('signIn').disabled=false;
   });
-  $('signOut').addEventListener('click',()=>store.signOut().catch(x=>{$('status').textContent='Could not sign out: '+(x.message||x)}));
+  for(const id of['signOut','switchUser'])$(id).addEventListener('click',()=>store.signOut().catch(x=>{$('status').textContent='Could not sign out: '+(x.message||x)}));
 }else{
   try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{rows=[]}
   $('status').textContent='Test mode: closures are saved in this browser only.';
