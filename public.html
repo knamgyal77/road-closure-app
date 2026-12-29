@@ -90,7 +90,7 @@ footer p{margin:0 0 6px;max-width:75ch}
   <p>All times are Bhutan time. Conditions can change without notice, so allow extra time and follow signs and staff at the site.</p>
 </div></footer>
 
-<script src="firebase-config.js"></script>
+<script src="supabase-config.js"></script>
 <script src="store.js"></script>
 <script>
 {
@@ -98,7 +98,7 @@ const $=i=>document.getElementById(i);
 const KEY='roadClosures.v1'; // the key the admin page saves under
 const DEMO=new URLSearchParams(location.search).has('demo');
 const store=window.closureStore,mode=DEMO?'demo':store?.configured?'live':'test';
-let rows=[],loaded=false,loadError=false,watching=false,map=null,pins=null,markers=new Map(),fitted=false;
+let rows=[],loaded=false,loadError=false,map=null,pins=null,markers=new Map(),fitted=false;
 
 // ---- Time (Bhutan is UTC+6, no daylight saving) ----
 function now(){
@@ -168,24 +168,22 @@ function demoRows(){
     x('d4','Paro–Haa Road (Chele La)','Chele La pass',27.37,89.35,'Bridge work','',{kind:'once',closeDate:addDays(t,2),closeTime:'09:00',openDate:addDays(t,2),openTime:'16:00'})
   ];
 }
-function setRows(all,stale){
+function setRows(all){
   if(!Array.isArray(all))throw new Error('Unexpected data');
-  rows=all.filter(valid);loaded=true;loadError=stale;
+  rows=all.filter(valid);loaded=true;loadError=false;
   if(rows.length<all.length)console.warn(all.length-rows.length+' incomplete closure entries were skipped');
   banner(all.length-rows.length);render();
 }
 function failed(e){console.error(e);loadError=true;banner(0);render()}
-function refresh(){
-  if(mode!=='live'){
-    try{setRows(DEMO?demoRows():JSON.parse(localStorage.getItem(KEY)||'[]'),false)}catch(e){failed(e)}
-    return;
-  }
-  if(!watching){watching=true;store.watch(setRows,(e,ended)=>{if(ended)watching=false;failed(e)})}
-  if(loaded||loadError)render();
+async function refresh(){
+  if(loaded)render(); // times move on even while the request is running
+  try{
+    setRows(DEMO?demoRows():mode==='live'?await store.load(now().date):JSON.parse(localStorage.getItem(KEY)||'[]'));
+  }catch(e){failed(e)}
 }
 function banner(skipped){
   const msg=[];
-  if(loadError)msg.push(loaded?'No connection. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. The page will keep trying.');
+  if(loadError)msg.push(loaded?'Could not refresh. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. The page will keep trying.');
   if(mode==='demo')msg.push('Example data only. These closures are not real.');
   else if(mode==='test')msg.push('Preview only, not yet for travel planning. This page shows closures saved by the admin page in this same browser.');
   if(skipped)msg.push(skipped===1?'1 closure has incomplete times and is not shown.':skipped+' closures have incomplete times and are not shown.');

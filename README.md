@@ -18,13 +18,19 @@ Shows travellers when roads close and reopen so they can plan their journeys.
 ## Both pages
 
 - All times are Bhutan time (UTC+6).
-- Storage is Firebase (Firestore), through `store.js`. While `firebase-config.js` is null, both pages run in test mode: closures are saved in one browser (localStorage) only.
-
-## Firebase setup
-
-1. Create a project, register a web app and put its settings in `firebase-config.js`.
-2. Create a Firestore database and publish `firestore.rules` in its Rules tab.
-3. In Authentication, enable Email/Password and add a user for each admin.
-4. In Firestore, add a document to the `admins` collection for each admin. Its ID is the user's User UID; its content does not matter.
+- Storage is Supabase, through `store.js`. If `supabase-config.js` is set to null, both pages run in test mode: closures are saved in one browser (localStorage) only.
 
 Opened straight from a file (file://), OpenStreetMap blocks its tiles, so the page uses Esri street tiles for local testing.
+
+## Storage and admins
+
+- The tables and access rules are in `supabase/road_closures.sql`. They sit beside the project tracker's tables in the same Supabase project and share its logins.
+- Anyone can read closures. Only logins listed in `road_closure_admins` can change them.
+- To add an admin, create their login if they have none, then run this in the Supabase SQL editor:
+
+  ```sql
+  insert into public.road_closure_admins (user_id)
+  select id from auth.users where email = 'person@example.com';
+  ```
+
+- Supabase pauses a free project after about a week of low use. Resume it from the Supabase dashboard.

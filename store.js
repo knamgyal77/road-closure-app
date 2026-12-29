@@ -1,58 +1,72 @@
-// Shared closure storage (Firebase), used by index.html and public.html.
-// All closures are in one Firestore document, site/closures, as items.{id}. A visit then
-// costs one read however many closures there are, which matters for the free daily limit.
+// Shared closure storage (Supabase), used by index.html and public.html.
+// Reading is a plain request, so travellers don't download the Supabase library.
 {
-const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
-let appP=null,dbP=null,authP=null;
-// Forget a failed load, so that the next call tries again
-const once=(get,set,make)=>{if(!get())set(make().catch(e=>{set(null);throw e}));return get()};
-const app=()=>once(()=>appP,v=>appP=v,async()=>(await import(SDK+'firebase-app.js')).initializeApp(window.FIREBASE_CONFIG));
-const db=()=>once(()=>dbP,v=>dbP=v,async()=>{
-  const[a,m]=await Promise.all([app(),import(SDK+'firebase-firestore.js')]),d=m.getFirestore(a);
-  if(window.FIREBASE_EMULATOR)m.connectFirestoreEmulator(d,'127.0.0.1',8080);
-  return{m,d,ref:m.doc(d,'site','closures')};
-});
-const auth=()=>once(()=>authP,v=>authP=v,async()=>{
-  const[a,m]=await Promise.all([app(),import(SDK+'firebase-auth.js')]),x=m.getAuth(a);
-  if(window.FIREBASE_EMULATOR)m.connectAuthEmulator(x,'http://127.0.0.1:9099',{disableWarnings:true});
-  return{m,x};
-});
+const cfg=window.SUPABASE_CONFIG;
+const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+const LIB_HASH='sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p';
+const timeout=()=>AbortSignal.timeout(15000);
+
+// The pages use camelCase names and HH:MM times
+const FIELDS={id:'id',road:'road',site:'site',lat:'lat',lng:'lng',reason:'reason',notes:'notes',kind:'kind',
+  closeDate:'close_date',closeTime:'close_time',openDate:'open_date',openTime:'open_time',from:'from_date',to:'to_date',windows:'windows'};
+const toRow=c=>Object.fromEntries(Object.entries(FIELDS).map(([a,b])=>[b,c[a]??null]));
+function fromRow(r){
+  const c={updatedAt:r.updated_at};
+  for(const[a,b]of Object.entries(FIELDS))if(r[b]!=null)c[a]=b.endsWith('_time')?r[b].slice(0,5):r[b];
+  return c;
+}
+
+// Attached when the library loads, so that sign-in still works if the first load failed
+let onUserChange=null,onUserError=null;
+function watchUser(s){
+  let last;
+  s.auth.onAuthStateChange((ev,session)=>{
+    const user=session?.user||null;
+    if(last===(user?.id??null))return; // token refresh, nothing changed
+    last=user?.id??null;
+    if(!user)return onUserChange?.({user:null,admin:false});
+    // Supabase calls made inside this callback can deadlock, so step out of it first
+    setTimeout(async()=>{
+      try{
+        const a=check(await s.from('road_closure_admins').select('user_id').eq('user_id',user.id).abortSignal(timeout()));
+        if(last===user.id)onUserChange?.({user,admin:a.length>0});
+      }catch(e){last=undefined;onUserError?.(e)}
+    });
+  });
+}
+
+let clientP=null;
+function client(){
+  // Forget a failed load, so that the next call tries again
+  return clientP??=new Promise((ok,no)=>{
+    const s=document.createElement('script');
+    s.src=LIB;s.integrity=LIB_HASH;s.crossOrigin='anonymous';
+    s.onload=()=>{
+      const c=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'roadClosures.auth'}});
+      watchUser(c);ok(c);
+    };
+    s.onerror=()=>{s.remove();no(new Error('The sign-in library could not load. Check the connection.'))};
+    document.head.append(s);
+  }).catch(e=>{clientP=null;throw e});
+}
+const check=({data,error})=>{if(error)throw error;return data};
 
 window.closureStore={
-  configured:!!window.FIREBASE_CONFIG,
-  // Calls onRows(rows, stale) now and on every change. stale means the connection is down.
-  // onError means nothing could be read, and the watch has ended if ended is true.
-  async watch(onRows,onError){
-    try{
-      const{m,ref}=await db();
-      m.onSnapshot(ref,{includeMetadataChanges:true},s=>{
-        const stale=s.metadata.fromCache;
-        // Offline, a missing document means "unknown", not "no closures"
-        if(!s.exists()&&stale)return onError(new Error('No connection'),false);
-        onRows(Object.entries((s.data()||{}).items||{}).map(([id,c])=>({...c,id})),stale);
-      },e=>onError(e,true));
-    }catch(e){onError(e,true)}
+  configured:!!cfg,
+  // Pass a date to leave out closures that ended before it
+  async load(since){
+    const q=new URLSearchParams({select:'*',order:'updated_at.desc'});
+    if(since)q.set('or',`(open_date.gte.${since},to_date.gte.${since})`);
+    const r=await fetch(cfg.url+'/rest/v1/road_closures?'+q,{headers:{apikey:cfg.key},cache:'no-store',signal:timeout()});
+    if(!r.ok)throw new Error('Closures could not be loaded ('+r.status+')');
+    return(await r.json()).map(fromRow);
   },
-  async save(id,c){
-    const{m,ref}=await db();
-    // updateDoc replaces the whole entry; a merge would keep old one-off dates after a switch to daily
-    try{await m.updateDoc(ref,new m.FieldPath('items',id),c)}
-    catch(e){if(e.code!=='not-found')throw e;await m.setDoc(ref,{items:{[id]:c}},{merge:true})}
-  },
-  async remove(id){const{m,ref}=await db();await m.updateDoc(ref,new m.FieldPath('items',id),m.deleteField())},
+  async save(id,c){const s=await client();check(await s.from('road_closures').upsert(toRow({...c,id})).abortSignal(timeout()))},
+  async remove(id){const s=await client();check(await s.from('road_closures').delete().eq('id',id).abortSignal(timeout()))},
   // Calls back with {user, admin} on every sign-in change
-  async onUser(cb,onError){
-    try{
-      const{m,x}=await auth();
-      m.onAuthStateChanged(x,async user=>{
-        if(!user)return cb({user:null,admin:false});
-        try{const f=await db();const s=await f.m.getDoc(f.m.doc(f.d,'admins',user.uid));if(x.currentUser===user)cb({user,admin:s.exists()})}
-        catch(e){onError(e)}
-      });
-    }catch(e){onError(e)}
-  },
-  async signIn(email,pw){const{m,x}=await auth();await m.signInWithEmailAndPassword(x,email,pw)},
-  async signOut(){const{m,x}=await auth();await m.signOut(x)},
-  async resetPassword(email){const{m,x}=await auth();await m.sendPasswordResetEmail(x,email)}
+  onUser(cb,onError){onUserChange=cb;onUserError=onError;client().catch(onError)},
+  async signIn(email,password){const s=await client();check(await s.auth.signInWithPassword({email,password}))},
+  // 'local' keeps the same login signed in to the project tracker
+  async signOut(){const s=await client();check(await s.auth.signOut({scope:'local'}))}
 };
 }

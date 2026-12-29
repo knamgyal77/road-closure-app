@@ -82,6 +82,7 @@ li.c h3{margin:0;font-size:18px}
 <main class="wrap">
 <form id="login" hidden>
   <h2>Admin sign-in</h2>
+  <p class="note">Use your project tracker email and password.</p>
   <label for="email">Email</label>
   <input id="email" type="email" autocomplete="username" required>
   <label for="pw">Password</label>
@@ -89,7 +90,6 @@ li.c h3{margin:0;font-size:18px}
   <div class="err" id="loginErr" role="alert"></div>
   <div class="actions">
     <button class="main" id="signIn" type="submit">Sign in</button>
-    <button type="button" id="forgot">Forgot password</button>
   </div>
 </form>
 <form id="f" novalidate>
@@ -184,7 +184,7 @@ li.c h3{margin:0;font-size:18px}
 </section>
 </main>
 
-<script src="firebase-config.js"></script>
+<script src="supabase-config.js"></script>
 <script src="store.js"></script>
 <script>
 {
@@ -354,19 +354,17 @@ function render(){
   drawPins();
 }
 
-// ---- Storage: Firebase once firebase-config.js is filled in, else this browser only ----
+// ---- Storage: Supabase when supabase-config.js is filled in, else this browser only ----
 const KEY='roadClosures.v1';
 function persist(){localStorage.setItem(KEY,JSON.stringify(rows))}
-// Offline, Firebase holds a change until the connection returns, so say so instead of waiting silently
-function online(p){return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('no answer yet. Keep this page open and it will go through when the connection returns.')),12000))])}
 async function save(c){
   const id=editId||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  if(LIVE){await store.save(id,c);await loadLive();return}
   c.updatedAt=new Date().toISOString();
-  if(LIVE)return online(store.save(id,c));
   rows=rows.filter(r=>r.id!==id);rows.push({...c,id});persist();render();
 }
 async function remove(id){
-  if(LIVE)return online(store.remove(id));
+  if(LIVE){await store.remove(id);await loadLive();return}
   rows=rows.filter(r=>r.id!==id);persist();render();
 }
 $('f').addEventListener('submit',async e=>{
@@ -394,9 +392,10 @@ $('list').addEventListener('click',async e=>{
 setInterval(render,60000);
 resetForm();render();
 
-function watchLive(){
-  store.watch((r,stale)=>{rows=r;loaded=true;$('status').textContent=stale?'No connection. This list may be out of date.':'Closures are shared with the public page.';render()},
-    (e,ended)=>{console.error(e);$('status').textContent='Closures could not be loaded. Trying again.';if(ended)setTimeout(watchLive,30000)});
+async function loadLive(){
+  try{rows=await store.load();loaded=true;$('status').textContent='Closures are shared with the public page.'}
+  catch(e){console.error(e);$('status').textContent=loaded?'Could not refresh. This list may be out of date.':'Closures could not be loaded. Trying again every minute.'}
+  render();
 }
 function setAccess(user,admin){
   canEdit=admin;$('f').hidden=!admin;$('login').hidden=!!user;
@@ -404,22 +403,18 @@ function setAccess(user,admin){
   if(!admin){resetForm();pendingDel=null}
   render();
 }
-const AUTH_ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/invalid-email':'Enter a valid email.','auth/too-many-requests':'Too many tries. Wait a few minutes, then try again.','auth/network-request-failed':'No connection. Try again.'};
-const authErr=e=>AUTH_ERR[e.code]||'Sign-in failed: '+(e.message||e);
+const AUTH_ERR={invalid_credentials:'Wrong email or password.',email_not_confirmed:'Confirm this email from the project tracker first.',over_request_rate_limit:'Too many tries. Wait a few minutes, then try again.'};
+const authErr=e=>AUTH_ERR[e.code]||(e.name==='AuthRetryableFetchError'?'No connection. Try again.':'Sign-in failed: '+(e.message||e));
 if(LIVE){
   $('status').textContent='Loading closures…';$('f').hidden=true;
-  watchLive();
+  loadLive();setInterval(loadLive,60000);
   store.onUser(({user,admin})=>setAccess(user,admin),e=>{setAccess(null,false);$('loginErr').textContent=authErr(e)});
   $('login').addEventListener('submit',async e=>{
     e.preventDefault();$('loginErr').textContent='';$('signIn').disabled=true;
     try{await store.signIn($('email').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('loginErr').textContent=authErr(x)}
     $('signIn').disabled=false;
   });
-  $('forgot').addEventListener('click',async()=>{
-    const m=$('email').value.trim();if(!m){$('loginErr').textContent='Enter your email first.';return}
-    try{await store.resetPassword(m);$('loginErr').textContent='If that email has an account, a reset link is on its way.'}catch(x){$('loginErr').textContent=authErr(x)}
-  });
-  $('signOut').addEventListener('click',()=>store.signOut());
+  $('signOut').addEventListener('click',()=>store.signOut().catch(x=>{$('status').textContent='Could not sign out: '+(x.message||x)}));
 }else{
   try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{rows=[]}
   $('status').textContent='Test mode: closures are saved in this browser only.';
