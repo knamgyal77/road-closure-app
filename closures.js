@@ -1,0 +1,148 @@
+// Closure times, table and map parts shared by index.html and trip-planner.html.
+{
+// ---- Time (Bhutan is UTC+6, no daylight saving) ----
+function now(){
+  const d=new Date(Date.now()+6*3600000),iso=d.toISOString();
+  return{date:iso.slice(0,10),stamp:iso.slice(0,16),min:d.getUTCHours()*60+d.getUTCMinutes()};
+}
+const utc=s=>new Date(s+'T00:00:00Z');
+const addDays=(s,n)=>new Date(+utc(s)+n*864e5).toISOString().slice(0,10);
+const hm=t=>{const[a,b]=t.split(':');return +a*60+ +b};
+const fmtDate=s=>utc(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const fmtT=t=>{let[h,m]=t.split(':').map(Number);const ap=h<12?'am':'pm';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+' '+ap};
+const gap=min=>{const h=Math.floor(min/60),m=min%60;return[h&&h+' h',m&&m+' min'].filter(Boolean).join(' ')};
+const windows=c=>[...c.windows].sort((a,b)=>a.close.localeCompare(b.close));
+
+// An entry with missing times must never be shown as open, so it is dropped and reported.
+const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s),isTime=s=>/^\d\d:\d\d$/.test(s);
+function valid(c){
+  if(!c||!c.id||!c.road)return false;
+  if(c.kind==='once')return isDate(c.closeDate)&&isTime(c.closeTime)&&isDate(c.openDate)&&isTime(c.openTime);
+  return c.kind==='daily'&&isDate(c.from)&&isDate(c.to)&&Array.isArray(c.windows)&&c.windows.length>0&&c.windows.every(w=>w&&isTime(w.close)&&isTime(w.open));
+}
+
+// Closed periods on one day, in minutes from midnight
+function periods(c,day){
+  if(c.kind==='daily')return day<c.from||day>c.to?[]:windows(c).map(w=>[hm(w.close),hm(w.open)]);
+  if(day<c.closeDate||day>c.openDate)return[];
+  const a=day===c.closeDate?hm(c.closeTime):0,b=day===c.openDate?hm(c.openTime):1440;
+  return b>a?[[a,b]]:[];
+}
+// State right now: group is closed | soon | open | later | ended.
+// label is the short state, next is what happens after it.
+function status(c,n){
+  const at=(day,t)=>fmtT(t)+(day===n.date?'':day===addDays(n.date,1)?' tomorrow':', '+fmtDate(day));
+  const left=(day,t)=>{const m=(utc(day)-utc(n.date))/6e4+hm(t)-n.min;return m<1440?', in '+gap(m):''};
+  const closed=(day,t)=>({group:'closed',label:'Closed now',next:'Opens '+at(day,t)+left(day,t)});
+  const soon=t=>({group:'soon',label:'Open now',next:'Closes '+fmtT(t)+left(n.date,t)});
+  const later=(day,t)=>({group:'later',label:'Coming up',next:'Closes '+at(day,t)});
+  if(c.kind==='once'){
+    if(n.stamp>=c.openDate+'T'+c.openTime)return{group:'ended'};
+    if(n.stamp>=c.closeDate+'T'+c.closeTime)return closed(c.openDate,c.openTime);
+    return c.closeDate===n.date?soon(c.closeTime):later(c.closeDate,c.closeTime);
+  }
+  if(n.date>c.to)return{group:'ended'};
+  const ws=windows(c),first=ws[0];
+  if(n.date<c.from)return later(c.from,first.close);
+  const cur=ws.find(w=>n.min>=hm(w.close)&&n.min<hm(w.open));
+  if(cur)return closed(n.date,cur.open);
+  const next=ws.find(w=>hm(w.close)>n.min);
+  if(next)return soon(next.close);
+  if(n.date===c.to)return{group:'ended'};
+  return{group:'open',label:'Open now',next:'Closes '+at(addDays(n.date,1),first.close)};
+}
+const datesText=c=>c.kind==='once'?'One-off closure':'Every day, '+fmtDate(c.from)+' to '+fmtDate(c.to)+(c.from.slice(0,4)===c.to.slice(0,4)?'':' '+c.to.slice(0,4));
+const minT=m=>m===1440?'midnight':fmtT(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
+const periodText=ps=>ps.map(([a,b])=>a===0&&b===1440?'all day':a===0?'until '+minT(b):b===1440?'from '+minT(a):minT(a)+' to '+minT(b)).join(' and ');
+
+// ---- Data: shared storage when set up, else this browser's test closures ----
+const KEY='roadClosures.v1'; // the key the admin page saves under
+const store=window.closureStore,mode=new URLSearchParams(location.search).has('demo')?'demo':store?.configured?'live':'test';
+function demoRows(){
+  const t=now().date,at=new Date().toISOString();
+  const x=(id,road,site,lat,lng,reason,notes,when)=>({id,road,site,lat,lng,reason,notes,updatedAt:at,...when});
+  return[
+    x('d1','Thimphu–Phuentsholing Highway','Near Chukha',27.07,89.56,'Landslide / roadblock','Use the marked waiting area. Emergency vehicles are let through.',{kind:'once',closeDate:addDays(t,-1),closeTime:'18:00',openDate:addDays(t,1),openTime:'10:00'}),
+    x('d2','Gelephu–Trongsa Highway','Near Zhemgang',27.21,90.66,'Road widening / construction','Light vehicles may pass between 12 pm and 1 pm.',{kind:'daily',from:addDays(t,-5),to:addDays(t,20),windows:[{close:'08:30',open:'12:00'},{close:'13:00',open:'17:00'}]}),
+    x('d3','East–West Lateral Road (Trongsa–Bumthang)','Yotong La',27.51,90.58,'Snow or ice','',{kind:'daily',from:addDays(t,-2),to:addDays(t,3),windows:[{close:'19:00',open:'23:30'}]}),
+    x('d4','Paro–Haa Road (Chele La)','Chele La pass',27.37,89.35,'Bridge work','',{kind:'once',closeDate:addDays(t,2),closeTime:'09:00',openDate:addDays(t,2),openTime:'16:00'})
+  ];
+}
+// Closures that have not ended before today. Ones with incomplete times are counted, not shown.
+async function loadClosures(){
+  const all=mode==='demo'?demoRows():mode==='live'?await store.load(now().date):JSON.parse(localStorage.getItem(KEY)||'[]');
+  if(!Array.isArray(all))throw new Error('Unexpected data');
+  const rows=all.filter(valid),skipped=all.length-rows.length;
+  if(skipped)console.warn(skipped+' incomplete closure entries were skipped');
+  return{rows,skipped};
+}
+function warning({loaded,loadError,skipped}){
+  const msg=[];
+  if(loadError)msg.push(loaded?'Could not refresh. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. The page will keep trying.');
+  if(mode==='demo')msg.push('Example data only. These closures are not real.');
+  else if(mode==='test')msg.push('Preview only, not yet for travel planning. This page shows closures saved by the admin page in this same browser.');
+  if(skipped)msg.push(skipped===1?'1 closure has incomplete times and is not shown.':skipped+' closures have incomplete times and are not shown.');
+  return msg.join(' ');
+}
+
+// ---- Table ----
+const MARK={closed:'✕',soon:'!',open:'✓',later:'•'};
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const mapped=c=>Number.isFinite(c.lat)&&Number.isFinite(c.lng);
+function links(c,onShow){
+  const b=el('div','links'),s=el('button','','Show on map'),a=el('a','','Google Maps');
+  s.type='button';s.addEventListener('click',()=>onShow(c.id));
+  a.href='https://www.google.com/maps/search/?api=1&query='+c.lat+','+c.lng;a.target='_blank';a.rel='noopener';
+  if(onShow)b.append(s);b.append(a);return b;
+}
+// One closure is one tbody, with a row for each time the road closes that day.
+// With mark set, the period that is closed at the moment `at` {date,min} is highlighted.
+function closure({c,group,label,next,at},{mark,onShow,heading}){
+  const tb=el('tbody');tb.dataset.id=c.id;
+  const times=c.kind==='daily'?windows(c).map(w=>[[w.close],[w.open]]):[[[c.closeTime,c.closeDate],[c.openTime,c.openDate]]];
+  const state=()=>{const f=document.createDocumentFragment();f.append(el('span','chip k-'+group,label),el('span','next',next));return f};
+  const about=()=>{const f=document.createDocumentFragment();f.append(el('span','sub',datesText(c)));if(c.reason)f.append(el('span','sub',c.reason));if(c.notes)f.append(el('span','notes',c.notes));return f};
+  times.forEach(([close,open],i)=>{
+    const tr=el('tr');
+    if(!i){
+      const th=el('th');th.scope='rowgroup';th.rowSpan=times.length;
+      th.append(el('span','road',c.road));if(c.site)th.append(el('span','sub',c.site));
+      if(!heading){const nar=el('div','narrow');nar.append(state());th.append(nar)}
+      tr.append(th);
+    }
+    if(mark&&c.kind==='daily'&&at.date>=c.from&&at.date<=c.to){
+      if(at.min>=hm(open[0]))tr.className='is-past';else if(at.min>=hm(close[0]))tr.className='is-now';
+    }else if(mark&&c.kind==='once'&&group==='closed')tr.className='is-now';
+    for(const[t,d]of[close,open]){const td=el('td','t');td.append(el('span','time',fmtT(t)));if(d)td.append(el('small','',fmtDate(d)));tr.append(td)}
+    if(!i)for(const x of[state(),about(),mapped(c)?links(c,onShow):'']){const td=el('td','wide');td.rowSpan=times.length;td.append(x);tr.append(td)}
+    tb.append(tr);
+  });
+  // On a phone the details go in a row of their own, under the times
+  const more=el('tr','narrow more'),td=el('td');td.colSpan=3;
+  if(heading)td.append(state()); // longer than a plain status, so it needs the full width
+  td.append(about());if(mapped(c))td.append(links(c,onShow));
+  more.append(td);tb.append(more);
+  return tb;
+}
+function sheet(title,items,opt){
+  const t=el('table','sheet'),h=el('thead'),r=el('tr');
+  t.append(el('caption','vh',title));
+  for(const[name,cls]of[['Road','w-road'],['Closes at','w-t'],['Opens at','w-t'],[opt.heading||'Status','wide w-st'],['Details','wide'],['Location','wide w-map']]){const th=el('th',cls,name);th.scope='col';r.append(th)}
+  h.append(r);t.append(h,...items.map(x=>closure(x,opt)));return t;
+}
+// ---- Map (Leaflet + OpenStreetMap, free, no key) ----
+function baseMap(box){
+  if(!window.L){box.textContent='The map could not load. Closures are still listed on this page.';box.style.cssText='height:auto;min-height:0;padding:16px';return null}
+  const map=L.map(box,{maxBounds:[[26.3,88.3],[28.7,92.6]],minZoom:7}).setView([27.45,90.45],8);
+  // OpenStreetMap blocks its tiles on pages opened straight from a file, so use Esri's there.
+  if(location.protocol==='file:')
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri and contributors'}).addTo(map);
+  else
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  return map;
+}
+const pin=(c,group)=>L.marker([c.lat,c.lng],{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
+  icon:L.divIcon({className:'',html:`<div class="pin p-${group}">${MARK[group]}</div>`,iconSize:[24,24],iconAnchor:[12,12]})});
+
+window.closures={KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin};
+}

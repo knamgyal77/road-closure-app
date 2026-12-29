@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trip Planner: road closures in Bhutan</title>
+<meta name="description" content="Enter where you start and where you are going in Bhutan, and see the road closures on your route and when you would reach them.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+.lead{font-size:17px;margin:8px 0 0}
+.back{color:#fff;display:inline-block;padding:8px 0;font-size:15px}
+.back:focus-visible{outline-color:#fff}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr) 160px 130px auto;gap:12px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.place{position:relative}
+#swap{padding:0;font-size:20px}
+.primary{background:var(--brand);color:var(--brandInk);border-color:transparent;padding:0 22px;font-size:16px}
+.primary:disabled{opacity:.6;cursor:default}
+.list{position:absolute;z-index:1000;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-height:300px;overflow:auto}
+.list li{padding:9px 10px;border-radius:6px;cursor:pointer}
+.list li small{display:block;color:var(--mute);font-size:13px}
+.list li[aria-selected=true],.list li[role=option]:hover{background:var(--laterBg)}
+.list .info{cursor:default;color:var(--mute);font-size:14px}
+#msg{margin:12px 0 0;font-weight:600}
+#msg.bad{color:var(--red)}
+#msg:empty{display:none}
+.routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:0;padding:0;border:0}
+.routes legend{padding:0}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-content:start;font-weight:400;margin:0;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;max-width:420px}
+.opt:has(:checked){border-color:var(--focus)}
+.opt:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.opt input{width:20px;height:20px;min-height:0;margin:3px 0 0;accent-color:var(--focus)}
+.opt b{font-size:17px;font-weight:600}
+.opt span{grid-column:2;font-size:15px}
+.result{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:12px;padding:16px;margin-top:20px}
+.result.r-closed{border-left-color:var(--red)}.result.r-soon{border-left-color:var(--soon)}
+.result h2{margin:0 0 6px}.result p{margin:4px 0 0;max-width:75ch}
+.result .better{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.better p{margin:0;flex:1 1 280px}
+.hint{color:var(--mute);font-size:15px;margin:0 0 10px;max-width:75ch}
+#mapBox{margin-top:28px}
+.end{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--card);border:3px solid var(--focus);color:var(--ink);font:700 13px/1 Inter,sans-serif}
+@media(max-width:860px){
+  .plan{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .plan>.place{grid-column:1/-1}
+  #swap{grid-column:1/-1;justify-self:end;width:auto;padding:0 14px;font-size:14px;margin:-4px 0 -28px;z-index:1}
+  #swap::after{content:" Swap"}
+  #go{grid-column:1/-1}
+  .opt{max-width:none}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="back" id="back" href="./">← All road closures</a>
+  <h1>Trip Planner</h1>
+  <p class="lead">See the closures on your route, and whether the road will be open when you get there.</p>
+</div></header>
+<div class="banner" id="banner" hidden><div class="wrap" id="bannerText"></div></div>
+
+<main class="wrap">
+  <form class="plan" id="form" autocomplete="off" novalidate>
+    <div class="place"><label for="from">From</label><input id="from" placeholder="e.g. Thimphu" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="fromList"><ul class="list" id="fromList" role="listbox" aria-label="Starting places" hidden></ul></div>
+    <button id="swap" type="button" aria-label="Swap start and destination" title="Swap start and destination">⇄</button>
+    <div class="place"><label for="to">To</label><input id="to" placeholder="e.g. Trashigang" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="toList"><ul class="list" id="toList" role="listbox" aria-label="Destinations" hidden></ul></div>
+    <div><label for="date">Leaving on</label><input id="date" type="date"></div>
+    <div><label for="time">At</label><input id="time" type="time"></div>
+    <button class="primary" id="go">Plan trip</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="out"></div>
+  <section id="mapBox" aria-labelledby="mapH" hidden>
+    <h2 id="mapH">Map</h2>
+    <div id="map" role="region" aria-label="Map of your route"></div>
+    <ul class="legend" id="legend"></ul>
+  </section>
+</main>
+<footer><div class="wrap">
+  <p>All times are Bhutan time. Driving times are estimates without stops, and bad weather or traffic makes them longer. Only closures reported to this site are shown, so follow signs and staff on the road.</p>
+  <p>Routes come from <a href="https://valhalla.github.io/valhalla/">Valhalla</a>, run by <a href="https://www.fossgis.de/">FOSSGIS</a>, and place search from <a href="https://nominatim.org/">Nominatim</a>. Both use &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> data and receive the places you enter. Is a road wrong? <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a>.</p>
+</div></footer>
+
+<script src="supabase-config.js"></script>
+<script src="store.js"></script>
+<script src="closures.js"></script>
+<script src="route.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const{KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin}=window.closures;
+const{findPlaces,searchPlaces,getRoutes,onRoute,simulate,betterStart,toAbs,fromAbs}=window.routes;
+let rows=[],skipped=0,loaded=false,loadError=false;
+let trip=null,pick=0,map=null,layer=null,markers=new Map(),busy=false,ownTime=false;
+
+// ---- Closures ----
+async function refresh(){
+  try{({rows,skipped}=await loadClosures());loaded=true;loadError=false}
+  catch(e){console.error(e);loadError=true;skipped=0}
+  const msg=warning({loaded,loadError,skipped});
+  $('bannerText').textContent=msg;$('banner').hidden=!msg;
+  if(!ownTime&&!trip)setNow();
+  if(trip)render();
+}
+
+// ---- Places ----
+const chosen={from:null,to:null};
+function field(id){
+  const input=$(id),list=$(id+'List');let items=[],at=-1;
+  const close=()=>{list.hidden=true;at=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')};
+  const choose=p=>{chosen[id]=p;input.value=p.name;close()};
+  const mark=i=>{at=i;[...list.children].forEach((e,k)=>e.setAttribute('aria-selected',k===i));const e=list.children[i];if(e){input.setAttribute('aria-activedescendant',e.id);e.scrollIntoView({block:'nearest'})}};
+  function show(places,note,search){
+    items=places.map(p=>({p,run:()=>choose(p)}));
+    if(search)items.push({p:{name:'Search all of Bhutan for "'+search+'"'},run:()=>lookup()});
+    list.replaceChildren(...items.map(({p,run},i)=>{
+      const li=el('li','',p.name);li.id=id+'Opt'+i;li.setAttribute('role','option');
+      if(p.area)li.append(el('small','',p.area));
+      // Pressing the list must not take focus away from the box first
+      li.addEventListener('mousedown',e=>e.preventDefault());li.addEventListener('click',run);return li;
+    }));
+    if(note){const li=el('li','info',note);li.setAttribute('role','presentation');list.append(li)}
+    at=-1;list.hidden=!list.children.length;input.setAttribute('aria-expanded',!list.hidden);input.removeAttribute('aria-activedescendant');
+  }
+  const suggest=()=>{const t=input.value.trim();show(findPlaces(t),'',t.length>2?t:'')};
+  async function lookup(){
+    const t=input.value.trim();show([],'Searching…');
+    try{
+      const r=await searchPlaces(t);
+      if(input.value.trim()!==t)return false;
+      if(document.activeElement!==input)input.focus();
+      show(r,r.length?'':'No place called "'+t+'" was found. Try a nearby town or another spelling.');
+      return r.length>0;
+    }catch(e){console.error(e);show([],'The place search is not answering. Choose a nearby town from the list instead.');return false}
+  }
+  input.addEventListener('input',()=>{chosen[id]=null;suggest()});
+  input.addEventListener('focus',()=>{input.select();if(!chosen[id]&&list.hidden)suggest()});
+  input.addEventListener('blur',close);
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Escape')return close();
+    if(list.hidden){if(e.key==='ArrowDown'){e.preventDefault();suggest()}return}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(items.length)mark((at+(e.key==='ArrowDown'?1:at<0?0:-1)+items.length)%items.length)}
+    else if(e.key==='Enter'&&at>=0){e.preventDefault();items[at].run()}
+  });
+  // Turns typed text into a place: an exact name, the only suggestion, or a search to pick from
+  async function resolve(){
+    if(chosen[id])return true;
+    const t=input.value.trim();
+    if(!t){input.focus();say(id==='from'?'Enter where you start.':'Enter where you are going.',true);return false}
+    const m=findPlaces(t);
+    if(m[0]&&(m[0].exact||m.length===1)){choose(m[0]);return true}
+    input.focus();
+    if(m.length)suggest();else if(!await lookup()){say('');return false}
+    say('Choose '+(id==='from'?'your starting place':'your destination')+' from the list.',true);return false;
+  }
+  return{resolve,set:p=>{chosen[id]=p;input.value=p?.name||''},close};
+}
+const fields={from:field('from'),to:field('to')};
+
+// ---- Leaving time ----
+function setNow(){const n=now();$('date').min=n.date;$('date').value=n.date;$('time').value=n.stamp.slice(11)}
+function startTime(){
+  const n=now(),d=$('date').value,t=$('time').value;
+  if(!ownTime){setNow();return toAbs(n.date,n.min)}
+  if(!d||!t){say('Enter the day and time you plan to leave.',true);return null}
+  const a=toAbs(d,hm(t));
+  if(a<toAbs(n.date,n.min)-5){say('That leaving time has already passed. Choose a later one.',true);return null}
+  return a;
+}
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+
+// ---- Planning ----
+async function plan(e){
+  e.preventDefault();if(busy)return;
+  say('');
+  if(!await fields.from.resolve()||!await fields.to.resolve())return;
+  fields.from.close();fields.to.close();
+  const{from,to}=chosen,start=startTime();
+  if(start===null)return;
+  if(from.lat===to.lat&&from.lng===to.lng)return say('The start and the destination are the same place.',true);
+  if(trip&&trip.from===from&&trip.to===to){trip.start=start;return render()}
+  busy=true;$('go').disabled=true;say('Finding your route…');
+  trip=null;$('out').replaceChildren();$('mapBox').hidden=true;
+  try{
+    const routes=await getRoutes(from,to);
+    if(!loaded)await refresh();
+    trip={from,to,start,routes};pick=0;say('');render(true);
+    $('out').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }catch(x){console.error(x);say(x.userMessage||'The route service is not answering. Check your connection and try again in a minute.',true)}
+  busy=false;$('go').disabled=false;
+}
+const when=(abs,ref)=>{const{date,min}=fromAbs(abs),t=fmtT(String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0'));return date===ref?t:t+' on '+fmtDate(date)};
+const r5=m=>Math.round(m/5)*5;
+const long=m=>m>=2880?Math.round(m/1440)+' days':gap(Math.max(5,r5(m)));
+const GROUPS=[['closed','Closed when you arrive'],['soon','Might be closed'],['open','Open when you arrive']];
+const WORDS=Object.fromEntries(GROUPS);
+
+function describe(s,day){
+  const at='You get there about '+when(r5(s.arrive),day)+'.';
+  let more='';
+  if(s.group==='closed')more='Opens '+when(s.opens,day)+', wait about '+long(s.wait)+'.';
+  else if(s.group==='soon')more='Closed '+when(s.span[0],day)+' to '+when(s.span[1],fromAbs(s.span[0]).date)+', close to your arrival.';
+  else if(s.nextClose!=null)more='Closes '+when(s.nextClose,day)+'.';
+  return{c:s.c,group:s.group,label:WORDS[s.group],next:at+'\n'+more,at:fromAbs(Math.round(s.arrive))};
+}
+function render(first){
+  const{from,to,start,routes}=trip,day=fromAbs(start).date,out=document.createDocumentFragment();
+  const closuresKnown=loaded;
+  const seen=routes.map(r=>{const m=onRoute(r,rows,start);return{r,...m,sim:simulate(m.on,start,r.minutes)}});
+  if(pick>=seen.length)pick=0;
+  const{r,near,sim}=seen[pick];
+  const count=(s,g)=>s.stops.filter(x=>x.group===g).length;
+
+  if(seen.length>1){
+    const f=el('fieldset','routes'),lg=el('legend');lg.append(el('h2','','Choose a route'));f.append(lg);
+    seen.forEach(({r,sim},i)=>{
+      const l=el('label','opt'),b=el('input');b.type='radio';b.name='route';b.checked=i===pick;b.value=i;
+      b.addEventListener('change',()=>{pick=i;render(true);document.querySelector('.opt input:checked')?.focus({preventScroll:true})});
+      l.append(b,el('b','',Math.round(r.km)+' km, about '+gap(r5(r.minutes))));
+      if(r.via)l.append(el('span','','Via '+r.via));
+      if(r.india)l.append(el('span','','Goes through India, where closures are not known'));
+      const c=count(sim,'closed'),m=count(sim,'soon'),n=sim.stops.length;
+      l.append(el('span','',!closuresKnown?'Closures unknown':!n?'No closures reported':c?c+' closed when you arrive':m?m+' might be closed':n+(n===1?' closure, open when you arrive':' closures, all open when you arrive')));
+      f.append(l);
+    });
+    out.append(f);
+  }
+
+  const nc=count(sim,'closed'),nm=count(sim,'soon'),n=sim.stops.length;
+  const box=el('div','result r-'+(!closuresKnown||nm&&!nc?'soon':nc?'closed':'open'));
+  box.append(el('h2','',!closuresKnown?'Closures could not be checked'
+    :nc?(nc===1?'1 closure is':nc+' closures are')+' in your way'
+    :nm?(nm===1?'1 closure':nm+' closures')+' might hold you up'
+    :n?'The road should be open when you get there':'No closures reported on this route'));
+  box.append(el('p','',from.name+' to '+to.name+': '+Math.round(r.km)+' km, about '+gap(r5(r.minutes))+' of driving'+(r.via&&seen.length<2?' via '+r.via:'')+'.'));
+  box.append(el('p','','Leave '+when(start,'')+' and arrive about '+when(r5(sim.end),day)+(sim.wait?', including about '+long(sim.wait)+' waiting at closures':'')+'.'));
+  if(!closuresKnown)box.append(el('p','','Do not assume the road is open. This page will keep trying.'));
+  if(near.length)box.append(el('p','',(near.length===1?'1 more closure':near.length+' more closures')+' may affect you. See "Also check these" below.'));
+  if(r.india)box.append(el('p','','This route goes through India. Check the entry rules for everyone travelling. Closures on Indian roads are not listed here.'));
+  if(r.minutes>480)box.append(el('p','','This is a long drive. If you stop overnight, plan each day as its own trip so the closure times fit.'));
+  for(const[p,d]of[[from,r.offStart],[to,r.offEnd]])if(d>2)box.append(el('p','','The nearest mapped road is about '+Math.round(d)+' km from '+p.name+'.'));
+  const best=closuresKnown&&betterStart(seen[pick].on,start,r.minutes,toAbs(now().date,now().min));
+  if(best){
+    const d=el('div','better'),b=el('button','','Use this time'),{date,min}=fromAbs(best.start);
+    b.type='button';b.addEventListener('click',()=>{
+      ownTime=true;$('date').value=date;$('time').value=String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
+      say('');trip.start=best.start;render();$('out').querySelector('.result').focus();
+    });
+    d.append(el('p','','Leave at '+when(best.start,day)+' instead to '+(best.wait?'wait only about '+long(best.wait):'avoid waiting at closures')+'.'),b);box.append(d);
+  }
+  box.tabIndex=-1;out.append(box);
+
+  const items=sim.stops.map(s=>describe(s,day));
+  if(items.length)out.append(el('h2','','Closures on your route'),el('p','hint','Listed in the order you reach them.'),sheet('Closures on your route',items,{mark:true,heading:'On your trip',onShow:map!==false&&showOnMap}));
+  const other=near.map(({c,km})=>({c,at:fromAbs(start),group:'later',label:km==null?'Location not given':'Near your route',next:km==null?'Check whether this is on your way.':'About '+(km<1.5?'1':Math.round(km))+' km away. It may be on another road.'}));
+  if(other.length)out.append(el('h2','','Also check these'),sheet('Closures that may affect your route',other,{heading:'On your trip',onShow:map!==false&&showOnMap}));
+
+  const f=document.activeElement,tb=$('out').contains(f)?f.closest('tbody'):null,id=tb?.dataset.id,k=tb?[...tb.querySelectorAll('a,button')].indexOf(f):-1;
+  const keep=!tb&&$('out').contains(f)&&f.type==='radio';
+  $('out').replaceChildren(out);
+  if(id)findRow(id)?.querySelectorAll('a,button')[k]?.focus({preventScroll:true});
+  if(keep)document.querySelector('.opt input:checked')?.focus({preventScroll:true});
+  draw([...items,...other],routes,!!first);
+}
+const findRow=id=>[...document.querySelectorAll('#out tbody')].find(e=>e.dataset.id===id);
+
+// ---- Map ----
+function draw(items,routes,fit){
+  $('mapBox').hidden=false;
+  if(map===null){map=baseMap($('map'))||false;if(map)layer=L.featureGroup().addTo(map)}
+  $('legend').hidden=!map;if(!map)return;
+  const open=[...markers].find(([,m])=>m.isPopupOpen())?.[0];
+  layer.clearLayers();markers.clear();
+  const line=(r,o)=>L.polyline(r.pts,{interactive:false,...o}).addTo(layer);
+  routes.forEach((r,i)=>i!==pick&&line(r,{color:'#6b7785',weight:4,opacity:.7}));
+  line(routes[pick],{color:'#fff',weight:9});const main=line(routes[pick],{color:'#1769aa',weight:5});
+  const pts=routes[pick].pts;
+  for(const[p,t,n]of[[pts[0],'A','Start: '+trip.from.name],[pts.at(-1),'B','Destination: '+trip.to.name]])
+    L.marker(p,{title:n,alt:n,icon:L.divIcon({className:'',html:'<div class="end">'+t+'</div>',iconSize:[26,26],iconAnchor:[13,13]})}).bindTooltip(el('span','',n)).addTo(layer);
+  for(const x of items){
+    if(!mapped(x.c))continue;
+    const m=pin(x.c,x.group).addTo(layer),b=el('div');
+    b.append(el('strong','',x.c.road),el('div','',x.c.site||''),el('div','next',x.label+'. '+x.next));
+    m.bindPopup(b);m.on('click',()=>highlight(x.c.id));markers.set(x.c.id,m);
+  }
+  $('legend').replaceChildren(...[...GROUPS,['later','Near your route']].filter(([g])=>items.some(x=>x.group===g&&mapped(x.c))).map(([g,t])=>{const li=el('li'),p=el('span','pin p-'+g,MARK[g]);p.setAttribute('aria-hidden','true');li.append(p,t);return li}));
+  map.invalidateSize();
+  if(fit)map.fitBounds(main.getBounds(),{padding:[30,30]});
+  if(open)markers.get(open)?.openPopup();
+}
+function highlight(id){document.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));findRow(id)?.classList.add('hit')}
+function showOnMap(id){
+  const m=markers.get(id);if(!m)return;
+  highlight(id);$('mapH').scrollIntoView();map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup();
+}
+
+$('form').addEventListener('submit',plan);
+$('swap').addEventListener('click',()=>{
+  const a={...chosen},ta=$('from').value,tb=$('to').value;
+  fields.from.set(a.to);fields.to.set(a.from);$('from').value=tb;$('to').value=ta;
+});
+for(const i of['date','time'])$(i).addEventListener('change',()=>{
+  ownTime=true;say('');
+  if(trip){const s=startTime();if(s!==null){trip.start=s;render()}}
+});
+if(mode==='demo')$('back').href+='?demo';
+addEventListener('storage',e=>{if(e.key===KEY)refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+setInterval(refresh,60000);
+setNow();refresh();
+}
+</script>
+</body>
+</html>
