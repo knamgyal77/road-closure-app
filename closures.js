@@ -202,9 +202,10 @@ const LAYERS={
   // OpenStreetMap blocks its tiles on pages opened straight from a file, so use Esri's there.
   Map:()=>location.protocol==='file:'?esri('World_Street_Map',{attribution:'Tiles &copy; Esri and contributors'})
     :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSM}),
+  // Esri's road overlay is left out: its roads are kilometres off in Bhutan.
   // Outside the towns there are no pictures closer than zoom 17, so enlarge those
   Satellite:()=>L.layerGroup([esri('World_Imagery',{maxNativeZoom:17,attribution:'Imagery &copy; Esri, Vantor, Earthstar Geographics, GIS User Community'}),
-    esri('Reference/World_Transportation'),esri('Reference/World_Boundaries_and_Places')]),
+    esri('Reference/World_Boundaries_and_Places')]),
   Terrain:()=>L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:17,
     attribution:OSM+', SRTM. Style &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)'}),
 };
