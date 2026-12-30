@@ -151,9 +151,11 @@ function drawPins(vis,isToday){
     if(now.innerHTML!==box.innerHTML)box.replaceChildren(...now.childNodes);
     if(wasOpen)m.openPopup();
   }
-  if(!fitted&&want.length){fitted=true;fit(want)}
+  if(!fitted){fitted=true;fit($('q').value.trim()?want:[])}
 }
+// The given closures, or the whole country when there are none
 function fit(items){
+  if(!items.length)return map.fitBounds([[26.7,88.75],[28.3,92.12]]);
   const b=L.latLngBounds([]);
   for(const{c}of items){const m=markers.get(c.id);b.extend(m.line?m.line.getBounds():m.getLatLng())}
   map.fitBounds(b,{padding:[40,40],maxZoom:10});
