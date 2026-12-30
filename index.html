@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Road closures in Bhutan</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <meta name="description" content="See which roads in Bhutan are closed now, when they reopen, and which closures are coming up.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -13,11 +17,11 @@
 </head>
 <body>
 <header><div class="wrap top">
-  <div>
+  <div class="brand"><img class="logo" src="icons/logo-192.png" alt="" width="72" height="72"><div>
     <h1>Road closures in Bhutan</h1>
     <p id="summary" aria-live="polite">Loading closures…</p>
     <p id="clock"></p>
-  </div>
+  </div></div>
   <a class="go" id="planner" href="trip-planner.html">Trip Planner</a>
 </div></header>
 <div class="banner" id="banner" hidden><div class="wrap" id="bannerText"></div></div>

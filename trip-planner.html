@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trip Planner: road closures in Bhutan</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <meta name="description" content="Enter where you start and where you are going in Bhutan, and see the road closures on your route and when you would reach them.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -55,9 +59,11 @@
 </head>
 <body>
 <header><div class="wrap">
+  <div class="brand"><img class="logo" src="icons/logo-192.png" alt="" width="72" height="72"><div>
   <a class="back" id="back" href="./">← All road closures</a>
   <h1>Trip Planner</h1>
   <p class="lead">See the closures on your route, and whether the road will be open when you get there.</p>
+  </div></div>
 </div></header>
 <div class="banner" id="banner" hidden><div class="wrap" id="bannerText"></div></div>
 

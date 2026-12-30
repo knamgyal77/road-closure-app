@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Road closure admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <meta name="claude:search" content="An admin page for entering road closures in Bhutan with an OpenStreetMap map: each closure has a road, a block site picked on the map, and closing and opening times, either one-off or repeating daily. Admins add, edit and remove closures and see which roads are closed right now in Bhutan time. Looks like a navy-banded management console with a form beside a live list.">
@@ -23,6 +27,9 @@ header{background:var(--brand);color:var(--brandInk);border-bottom:4px solid var
 header .wrap{padding-block:28px 24px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(32px,5vw,46px)}
 header p{margin:6px 0 0;max-width:60ch}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{flex:none;width:72px;height:72px}
+@media(max-width:520px){.brand{gap:12px;align-items:flex-start}.logo{width:48px;height:48px}}
 .stats{display:flex;gap:28px}
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;overflow-wrap:anywhere}
 .stats div{font-size:14px}.stats b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
@@ -88,10 +95,10 @@ li.c h3{margin:0;font-size:18px}
 </head>
 <body>
 <header><div class="wrap">
-  <div>
+  <div class="brand"><img class="logo" src="icons/logo-192.png" alt="" width="72" height="72"><div>
     <h1>Road closure admin</h1>
     <p>Enter when roads in Bhutan close and reopen. All times are Bhutan time (BTT, UTC+6). <a href="./" style="color:inherit">View public page</a></p>
-  </div>
+  </div></div>
   <div class="who" id="who" hidden><span id="whoName"></span><a class="btn" id="usersA" href="users.html" hidden>Manage users</a><button type="button" id="pwOpen">Change password</button><button type="button" id="signOut">Sign out</button></div>
   <div class="stats" aria-live="polite">
     <div><b id="sClosed">0</b>closed now</div>
