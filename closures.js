@@ -18,12 +18,37 @@ const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s),isTime=s=>/^\d\d:\d\d$/.test(s);
 function valid(c){
   if(!c||!c.id||!c.road)return false;
   if(c.kind==='once')return isDate(c.closeDate)&&isTime(c.closeTime)&&isDate(c.openDate)&&isTime(c.openTime);
-  return c.kind==='daily'&&isDate(c.from)&&isDate(c.to)&&Array.isArray(c.windows)&&c.windows.length>0&&c.windows.every(w=>w&&isTime(w.close)&&isTime(w.open));
+  return c.kind==='daily'&&isDate(c.from)&&isDate(c.to)&&Array.isArray(c.windows)&&c.windows.length>0&&c.windows.every(w=>w&&isTime(w.close)&&isTime(w.open))
+    &&(c.days==null||Array.isArray(c.days)&&c.days.length>0&&c.days.every(d=>d>=1&&d<=7));
+}
+
+// ---- Days a daily closure applies ----
+// Government holidays as day → name. null means the list could not be loaded:
+// closures then count as running on holidays, so a road is never wrongly shown as open.
+let holidays=null;
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const weekday=day=>utc(day).getUTCDay()||7;
+// Why a closure does not apply on a day inside its dates: the weekday or holiday name. '' when it applies.
+function dayOff(c,day){
+  if(c.days&&!c.days.includes(weekday(day)))return DAYS[weekday(day)-1];
+  return c.skipHolidays&&holidays?.get(day)||'';
+}
+const applies=(c,day)=>day>=c.from&&day<=c.to&&!dayOff(c,day);
+// The first day from `day` on that it applies, or null
+function nextDay(c,day){
+  for(let d=day>c.from?day:c.from;d<=c.to;d=addDays(d,1))if(!dayOff(c,d))return d;
+  return null;
+}
+function daysText(c){
+  const on=c.days?[...new Set(c.days)].sort():[1,2,3,4,5,6,7],off=[1,2,3,4,5,6,7].filter(d=>!on.includes(d));
+  const t=!off.length?'Every day':on.join()==='1,2,3,4,5'?'Monday to Friday':off.length===1?'Every day except '+DAYS[off[0]-1]
+    :on.length===1?'Every '+DAYS[on[0]-1]:on.map(d=>DAYS[d-1].slice(0,3)).join(', ');
+  return t+(c.skipHolidays?', not on government holidays':'');
 }
 
 // Closed periods on one day, in minutes from midnight
 function periods(c,day){
-  if(c.kind==='daily')return day<c.from||day>c.to?[]:windows(c).map(w=>[hm(w.close),hm(w.open)]);
+  if(c.kind==='daily')return!applies(c,day)?[]:windows(c).map(w=>[hm(w.close),hm(w.open)]);
   if(day<c.closeDate||day>c.openDate)return[];
   const a=day===c.closeDate?hm(c.closeTime):0,b=day===c.openDate?hm(c.openTime):1440;
   return b>a?[[a,b]]:[];
@@ -42,16 +67,19 @@ function status(c,n){
     return c.closeDate===n.date?soon(c.closeTime):later(c.closeDate,c.closeTime);
   }
   if(n.date>c.to)return{group:'ended'};
-  const ws=windows(c),first=ws[0];
-  if(n.date<c.from)return later(c.from,first.close);
-  const cur=ws.find(w=>n.min>=hm(w.close)&&n.min<hm(w.open));
-  if(cur)return closed(n.date,cur.open);
-  const next=ws.find(w=>hm(w.close)>n.min);
-  if(next)return soon(next.close);
-  if(n.date===c.to)return{group:'ended'};
-  return{group:'open',label:'Open now',next:'Closes '+at(addDays(n.date,1),first.close)};
+  const ws=windows(c),first=ws[0],off=n.date>=c.from&&dayOff(c,n.date);
+  if(applies(c,n.date)){
+    const cur=ws.find(w=>n.min>=hm(w.close)&&n.min<hm(w.open));
+    if(cur)return closed(n.date,cur.open);
+    const next=ws.find(w=>hm(w.close)>n.min);
+    if(next)return soon(next.close);
+  }
+  const day=nextDay(c,addDays(n.date,1));
+  if(!day)return{group:'ended'};
+  if(n.date<c.from)return later(day,first.close);
+  return{group:'open',label:'Open now',next:(off?'No closure today ('+off+'). ':'')+'Closes '+at(day,first.close)};
 }
-const datesText=c=>c.kind==='once'?'One-off closure':'Every day, '+fmtDate(c.from)+' to '+fmtDate(c.to)+(c.from.slice(0,4)===c.to.slice(0,4)?'':' '+c.to.slice(0,4));
+const datesText=c=>c.kind==='once'?'One-off closure':daysText(c)+', '+fmtDate(c.from)+' to '+fmtDate(c.to)+(c.from.slice(0,4)===c.to.slice(0,4)?'':' '+c.to.slice(0,4));
 const minT=m=>m===1440?'midnight':fmtT(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
 const periodText=ps=>ps.map(([a,b])=>a===0&&b===1440?'all day':a===0?'until '+minT(b):b===1440?'from '+minT(a):minT(a)+' to '+minT(b)).join(' and ');
 
@@ -68,9 +96,15 @@ function demoRows(){
     x('d4','Paro–Haa Road (Chele La)','Chele La pass',27.37,89.35,'Bridge work','',{kind:'once',closeDate:addDays(t,2),closeTime:'09:00',openDate:addDays(t,2),openTime:'16:00'})
   ];
 }
+async function loadHolidays(){
+  if(mode!=='live')return holidays=new Map();
+  try{holidays=new Map((await store.holidays()).map(h=>[h.day,h.name]))}
+  catch(e){console.error(e)} // keeps the last list, if there was one
+  return holidays;
+}
 // Closures that have not ended before today. Ones with incomplete times are counted, not shown.
 async function loadClosures(){
-  const all=mode==='demo'?demoRows():mode==='live'?await store.load(now().date):JSON.parse(localStorage.getItem(KEY)||'[]');
+  const[all]=await Promise.all([mode==='demo'?demoRows():mode==='live'?store.load(now().date):JSON.parse(localStorage.getItem(KEY)||'[]'),loadHolidays()]);
   if(!Array.isArray(all))throw new Error('Unexpected data');
   const rows=all.filter(valid),skipped=all.length-rows.length;
   if(skipped)console.warn(skipped+' incomplete closure entries were skipped');
@@ -81,6 +115,7 @@ function warning({loaded,loadError,skipped}){
   if(loadError)msg.push(loaded?'Could not refresh. The closures below may be out of date.':'Closure information could not be loaded. Do not assume roads are open. The page will keep trying.');
   if(mode==='demo')msg.push('Example data only. These closures are not real.');
   else if(mode==='test')msg.push('Preview only, not yet for travel planning. This page shows closures saved by the admin page in this same browser.');
+  if(loaded&&!holidays)msg.push('The holiday list could not be loaded, so closures are shown as if they also apply on government holidays.');
   if(skipped)msg.push(skipped===1?'1 closure has incomplete times and is not shown.':skipped+' closures have incomplete times and are not shown.');
   return msg.join(' ');
 }
@@ -140,7 +175,7 @@ function closure({c,group,label,next,at},{mark,onShow,heading}){
       tr.append(th);
     }
     if(mark&&c.kind==='daily'&&at.date>=c.from&&at.date<=c.to){
-      if(at.min>=hm(open[0]))tr.className='is-past';else if(at.min>=hm(close[0]))tr.className='is-now';
+      if(dayOff(c,at.date)||at.min>=hm(open[0]))tr.className='is-past';else if(at.min>=hm(close[0]))tr.className='is-now';
     }else if(mark&&c.kind==='once'&&group==='closed')tr.className='is-now';
     for(const[t,d]of[close,open]){const td=el('td','t');td.append(el('span','time',fmtT(t)));if(d)td.append(el('small','',fmtDate(d)));tr.append(td)}
     if(!i)for(const x of[state(),about(),mapped(c)?links(c,onShow):'']){const td=el('td','wide');td.rowSpan=times.length;td.append(x);tr.append(td)}
@@ -176,5 +211,5 @@ const stretch=(c,group)=>isStretch(c)&&L.featureGroup([L.polyline(line(c),{color
 const pin=(c,group)=>L.marker(middle(c),{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
   icon:L.divIcon({className:'',html:`<div class="pin p-${group}">${MARK[group]}</div>`,iconSize:[24,24],iconAnchor:[12,12]})});
 
-window.closures={KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
+window.closures={loadHolidays,DAYS,dayOff,nextDay,daysText,KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
 }

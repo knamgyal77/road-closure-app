@@ -1,6 +1,6 @@
 // Places, routes and closure matching. Used by trip-planner.html and admin.html.
 {
-const{utc,addDays,windows,hm,periods,mapped,isStretch,line,lineKm,toSegment,dist}=window.closures;
+const{utc,addDays,windows,hm,periods,mapped,dayOff,isStretch,line,lineKm,toSegment,dist}=window.closures;
 
 // ---- Places ----
 // Main towns and passes (OpenStreetMap positions): name, dzongkhag, lat, lng, other spellings
@@ -200,12 +200,13 @@ function simulate(on,start,minutes){
     const arrive=start+drive+wait,margin=Math.min(90,Math.max(15,drive*.15));
     // A one-off closure can last for weeks, so its end is read from the entry itself
     const list=c.kind==='once'?[[toAbs(c.closeDate,hm(c.closeTime)),toAbs(c.openDate,hm(c.openTime))]]
-      :spans(c,c.from>fromAbs(arrive).date?c.from:addDays(fromAbs(arrive).date,-1),4);
+      :spans(c,c.from>fromAbs(arrive).date?c.from:addDays(fromAbs(arrive).date,-1),15); // long enough to look past days off
     const cur=list.find(([a,b])=>arrive>=a&&arrive<b);
     if(cur){const w=cur[1]-arrive;wait+=w;return{c,arrive,group:'closed',opens:cur[1],wait:w}}
     const span=list.find(([a,b])=>a<=arrive+through+margin&&b>arrive-margin);
     if(span)return{c,arrive,group:'soon',span};
-    return{c,arrive,group:'open',nextClose:list.find(([a])=>a>arrive)?.[0]};
+    const day=fromAbs(arrive).date;
+    return{c,arrive,group:'open',off:c.kind==='daily'&&day>=c.from&&day<=c.to?dayOff(c,day):'',nextClose:list.find(([a])=>a>arrive)?.[0]};
   });
   return{stops,wait,end:start+minutes+wait};
 }

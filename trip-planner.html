@@ -202,6 +202,7 @@ function describe(s,day){
   let more='';
   if(s.group==='closed')more='Opens '+when(s.opens,day)+', wait about '+long(s.wait)+'.';
   else if(s.group==='soon')more='Closed '+when(s.span[0],day)+' to '+when(s.span[1],fromAbs(s.span[0]).date)+', close to your arrival.';
+  else if(s.off)more='No closure that day ('+s.off+').'+(s.nextClose!=null?' Closes '+when(s.nextClose,day)+'.':'');
   else if(s.nextClose!=null)more='Closes '+when(s.nextClose,day)+'.';
   return{c:s.c,group:s.group,label:WORDS[s.group],next:at+'\n'+more,at:fromAbs(Math.round(s.arrive))};
 }

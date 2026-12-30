@@ -13,6 +13,7 @@ The site is plain files with no build step. `vercel.json` holds the Vercel setti
 
 - Add, edit and remove closures: road, block site, location on the map, one-off or daily closed hours, reason, notes.
 - A closure is one place or a stretch between two points. For a stretch, the page looks up the road between the points once and saves it with the closure.
+- A daily closure can apply on chosen days of the week, and can leave out government holidays. Admins keep the holiday list at the bottom of the page, and need to add each new year.
 - Map: [Leaflet](https://leafletjs.com) with OpenStreetMap tiles (free, no API key). Place search uses Nominatim.
 
 ## Public page
@@ -38,7 +39,7 @@ Opened straight from a file (file://), OpenStreetMap blocks its tiles, so the pa
 
 ## Storage and admins
 
-- The tables and access rules are in `supabase/`. Run `road_closures.sql`, then `road_closures_2_stretches_and_users.sql`. They sit beside the project tracker's tables in the same Supabase project and share its logins.
+- The tables and access rules are in `supabase/`. Run `road_closures.sql`, then `road_closures_2_stretches_and_users.sql` and `road_closures_3_days_and_holidays.sql`. They sit beside the project tracker's tables in the same Supabase project and share its logins.
 - Anyone can read closures. Only logins listed in `road_closure_admins` can change them: editors change closures, admins also manage users.
 - `supabase/functions/road-closure-users` is the Edge Function behind the Users page. It checks that the caller is an admin, and holds the secret key so the website never sees it.
 - A login made there also gets a tracker profile that is waiting for approval, which gives no access to tracker data. Removing someone takes away their access to closures but keeps the login.
