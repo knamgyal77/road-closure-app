@@ -196,7 +196,7 @@ function sheet(title,items,opt){
 }
 // ---- Map (Leaflet + OpenStreetMap, free, no key) ----
 function baseMap(box){
-  if(!window.L){box.textContent='The map could not load. Closures are still listed on this page.';box.style.cssText='height:auto;min-height:0;padding:16px';return null}
+  if(!window.L){box.textContent='The map could not load. Closures are listed below.';box.style.cssText='height:auto;min-height:0;padding:16px';return null}
   const map=L.map(box,{maxBounds:[[26.3,88.3],[28.7,92.6]],minZoom:7}).setView([27.45,90.45],8);
   // OpenStreetMap blocks its tiles on pages opened straight from a file, so use Esri's there.
   if(location.protocol==='file:')
@@ -211,5 +211,5 @@ const stretch=(c,group)=>isStretch(c)&&L.featureGroup([L.polyline(line(c),{color
 const pin=(c,group)=>L.marker(middle(c),{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
   icon:L.divIcon({className:'',html:`<div class="pin p-${group}">${MARK[group]}</div>`,iconSize:[24,24],iconAnchor:[12,12]})});
 
-window.closures={loadHolidays,DAYS,dayOff,nextDay,daysText,KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
+window.closures={datesText,loadHolidays,DAYS,dayOff,nextDay,daysText,KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
 }

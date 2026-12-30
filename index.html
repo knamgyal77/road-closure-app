@@ -28,11 +28,15 @@
     <div><label for="day">Day of travel</label><input id="day" type="date"></div>
     <button id="today" type="button" hidden>Back to today</button>
   </div>
-  <div id="groups"></div>
+  <p class="empty" id="empty" role="status" hidden></p>
   <section aria-labelledby="mapH">
-    <h2 id="mapH">Map</h2>
-    <div id="map" role="region" aria-label="Map of road closures"></div>
+    <h2 class="vh" id="mapH">Map of road closures</h2>
+    <div id="map" class="big" role="region" aria-label="Map of road closures"></div>
     <ul class="legend" id="legend"></ul>
+  </section>
+  <section id="offMap" aria-labelledby="offH" hidden>
+    <h2 id="offH"></h2>
+    <div id="off"></div>
   </section>
 </main>
 <footer><div class="wrap">
@@ -47,7 +51,7 @@
 <script>
 {
 const $=i=>document.getElementById(i);
-const{KEY,mode,now,fmtDate,fmtT,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch}=window.closures;
+const{KEY,mode,now,fmtDate,fmtT,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,baseMap,pin,stretch,isStretch,stretchText,datesText,gmaps,hm}=window.closures;
 let rows=[],skipped=0,loaded=false,loadError=false,map=null,pins=null,markers=new Map(),fitted=false;
 
 async function refresh(){
@@ -88,24 +92,46 @@ function render(){
   const starts=x=>x.c.kind==='once'?x.c.closeDate+x.c.closeTime:x.c.from+windows(x.c)[0].close;
   vis.sort((a,b)=>isToday?ORDER[a.group]-ORDER[b.group]||starts(a).localeCompare(starts(b)):a.ps[0][0]-b.ps[0][0]);
 
-  const out=document.createDocumentFragment();
-  const later=x=>x.group==='later';
-  for(const[title,items]of isToday?[['Closures today',vis.filter(x=>!later(x))],['Coming up',vis.filter(later)]]:[['Closures on '+fmtDate(day),vis]])
-    if(items.length)out.append(el('h2','',title),sheet(title,items,{mark:isToday,onShow:map&&showOnMap}));
-  if(!vis.length)out.append(el('p','empty',loadError&&!loaded?'Closure information could not be loaded.'
-    :q?'No closures match "'+$('q').value.trim()+'". Try a nearby town or another spelling.'
-    :isToday?'No current or upcoming closures have been reported.':'No closures have been reported for '+fmtDate(day)+'.'));
-  // Keep keyboard focus when the minute refresh rebuilds the list
-  const f=document.activeElement,box=$('groups').contains(f)?f.closest('tbody'):null;
-  const fid=box?.dataset.id,fi=box?[...box.querySelectorAll('a,button')].indexOf(f):-1;
-  $('groups').replaceChildren(out);
-  if(fid)findCard(fid)?.querySelectorAll('a,button')[fi]?.focus({preventScroll:true});
+  const none=loadError&&!loaded?'':q?'No closures match "'+$('q').value.trim()+'". Try a nearby town or another spelling.'
+    :isToday?'No current or upcoming closures have been reported.':'No closures have been reported for '+fmtDate(day)+'.';
+  $('empty').textContent=vis.length?'':none;$('empty').hidden=!$('empty').textContent;
   drawPins(vis,isToday);
+  // Closures without a location can't be pinned, so they are written out under the map
+  const off=vis.filter(x=>!map||!mapped(x.c));
+  $('offMap').hidden=!off.length;$('offH').textContent=map?'Not on the map, location not given':'Closures';
+  const html=off.map(x=>{const d=el('article','card');d.append(details(x,isToday));return d});
+  // Leave the list alone when nothing changed, so that keyboard focus stays put
+  if(html.map(e=>e.outerHTML).join('')!==$('off').innerHTML)$('off').replaceChildren(...html);
 }
-const findCard=id=>[...document.querySelectorAll('#groups tbody')].find(e=>e.dataset.id===id);
+
+// Everything known about one closure: used in the map popups and the list under the map
+function details({c,group,label,next,at},isToday){
+  const f=document.createDocumentFragment();
+  f.append(el('strong','road',c.road));
+  const where=[c.site,isStretch(c)&&stretchText(c)].filter(Boolean).join(' · ');
+  if(where)f.append(el('span','sub',where));
+  f.append(el('span','chip k-'+group,label));
+  if(next)f.append(el('span','next',next));
+  const dl=el('dl','times'),row=(a,b,on)=>{const d=el('div',on?'on':'');d.append(el('dt','',a),el('dd','',b));dl.append(d)};
+  if(c.kind==='daily'){
+    const today=isToday&&group==='closed';
+    for(const w of windows(c))row('Closed',fmtT(w.close)+' to '+fmtT(w.open),today&&at.min>=hm(w.close)&&at.min<hm(w.open));
+  }else{row('Closes',fmtT(c.closeTime)+', '+fmtDate(c.closeDate));row('Opens',fmtT(c.openTime)+', '+fmtDate(c.openDate))}
+  f.append(dl);
+  if(c.kind==='daily')f.append(el('span','sub',datesText(c)));
+  if(c.reason)f.append(el('span','sub',c.reason));
+  if(c.notes)f.append(el('span','notes',c.notes));
+  if(mapped(c)){const a=el('a','','Open in Google Maps');a.href=gmaps(c);a.target='_blank';a.rel='noopener';f.append(a)}
+  return f;
+}
 
 // ---- Map ----
-function initMap(){map=baseMap($('map'));if(map)pins=L.layerGroup().addTo(map)}
+function initMap(){
+  map=baseMap($('map'));if(!map)return;
+  pins=L.layerGroup().addTo(map);
+  // Room to slide the map so that a popup fits on a phone, with the zoom buttons out of its way
+  map.setMaxBounds([[22,83],[33,98]]);map.zoomControl.setPosition('bottomleft');
+}
 function drawPins(vis,isToday){
   $('legend').replaceChildren(...(isToday?GROUPS:[['closed','Closed all day'],['soon','Closed part of day']]).map(([g,t])=>{const li=el('li');const p=el('span','pin p-'+g,MARK[g]);p.setAttribute('aria-hidden','true');li.append(p,t);return li}));
   $('legend').hidden=!map;
@@ -113,30 +139,28 @@ function drawPins(vis,isToday){
   const want=vis.filter(x=>mapped(x.c)),ids=new Set(want.map(x=>x.c.id));
   for(const[id,m]of markers)if(!ids.has(id)){m.line&&m.line.remove();m.remove();markers.delete(id)}
   for(const x of want){
-    const{c,group,label,next}=x,key=[group,c.lat,c.lng,c.endLat,c.endLng,c.path?.length].join();
-    let m=markers.get(c.id);
-    if(m&&m.key!==key){m.line&&m.line.remove();m.remove();m=null}
+    const{c,group}=x,key=[group,c.lat,c.lng,c.endLat,c.endLng,c.path?.length].join();
+    let m=markers.get(c.id),wasOpen=false;
+    if(m&&m.key!==key){wasOpen=m.isPopupOpen();m.line&&m.line.remove();m.remove();m=null}
     if(!m){
-      m=pin(c,group).addTo(pins);
-      m.key=key;m.line=stretch(c,group);m.line&&m.line.addTo(pins).on('click',()=>{highlight(c.id);markers.get(c.id)?.openPopup()});m.bindPopup(el('div'));m.on('click',()=>highlight(c.id));markers.set(c.id,m);
+      m=pin(c,group).addTo(pins);m.key=key;
+      m.line=stretch(c,group);m.line&&m.line.addTo(pins).on('click',()=>markers.get(c.id)?.openPopup());
+      m.bindPopup(el('div','card'),{minWidth:200,maxWidth:Math.min(280,map.getSize().x-64),maxHeight:Math.max(200,map.getSize().y-90)});markers.set(c.id,m);
     }
-    const box=m.getPopup().getContent();
-    box.replaceChildren(el('strong','',c.road),el('div','',c.site||''),el('div','',[label,next].filter(Boolean).join('. ')));
+    const box=m.getPopup().getContent(),now=el('div');now.append(details(x,isToday));
+    if(now.innerHTML!==box.innerHTML)box.replaceChildren(...now.childNodes);
+    if(wasOpen)m.openPopup();
   }
-  if(!fitted&&want.length){fitted=true;map.fitBounds(want.map(x=>[x.c.lat,x.c.lng]),{padding:[40,40],maxZoom:10})}
+  if(!fitted&&want.length){fitted=true;fit(want)}
 }
-function highlight(id){
-  document.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));
-  findCard(id)?.classList.add('hit');
-}
-function showOnMap(id){
-  const m=markers.get(id);if(!m)return;
-  highlight(id);$('mapH').scrollIntoView();
-  if(m.line)map.fitBounds(m.line.getBounds(),{padding:[50,50],maxZoom:14});else map.setView(m.getLatLng(),Math.max(map.getZoom(),11));
-  m.openPopup();
+function fit(items){
+  const b=L.latLngBounds([]);
+  for(const{c}of items){const m=markers.get(c.id);b.extend(m.line?m.line.getBounds():m.getLatLng())}
+  map.fitBounds(b,{padding:[40,40],maxZoom:10});
 }
 
-$('q').addEventListener('input',render);
+// Move the map to what the search found
+$('q').addEventListener('input',()=>{fitted=false;render()});
 $('day').addEventListener('change',render);
 $('today').addEventListener('click',()=>{$('day').value=now().date;render();$('day').focus()});
 addEventListener('storage',e=>{if(e.key===KEY)refresh()});

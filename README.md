@@ -18,7 +18,7 @@ The site is plain files with no build step. `vercel.json` holds the Vercel setti
 
 ## Public page
 
-- Shows closures in a table with every closing and opening time, the current status and details, plus a map. The period that is closed now is highlighted.
+- Shows closures on a map, coloured by status. Tap a pin or a closed stretch for every closing and opening time, the status and details. Closures without a location are listed under the map.
 - Search by road or place, and pick a day of travel to see the closed hours on that day.
 
 ## Trip Planner

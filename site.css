@@ -19,6 +19,7 @@ header .go:focus-visible{outline-color:#fff}
 .banner .wrap{padding-block:12px}
 main.wrap{padding-block:20px 48px}
 #map{height:min(64vh,520px);border-radius:12px;border:1px solid var(--line);background:var(--card);isolation:isolate}
+#map.big{height:max(400px,calc(100dvh - 330px))}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:10px 0 0;padding:0;list-style:none}
 .legend li{display:flex;align-items:center;gap:6px}
 .pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 13px/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -64,8 +65,21 @@ h2{font-size:22px;margin:28px 0 10px}
   .more .sub{display:inline}.more .sub+.sub::before{content:" · "}
   .time{font-size:16px}
   #map{height:44vh;min-height:260px}
+  #map.big{height:max(380px,calc(100dvh - 350px))}
 }
 @media(max-width:380px){.sheet .w-t{width:30%}.sheet .t{padding-inline:6px}.time{font-size:15px}.t small{white-space:normal}}
+.card .chip{margin-top:6px}
+.card>a{display:inline-block;color:inherit;font-size:14px;padding:10px 0 4px}
+.card .times{margin:8px 0;font-variant-numeric:tabular-nums}
+.times div{display:flex;gap:10px;padding:3px 8px;border-radius:6px}
+.times .on{background:var(--redBg);color:var(--red)}
+.times dt{flex:0 0 52px;color:var(--mute)}.times .on dt{color:inherit}.times dd{margin:0;font-weight:600}
+article.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;max-width:520px}
+/* Leaflet popups are always white */
+.leaflet-popup{color-scheme:light}
+.leaflet-popup .card{font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.tools+.empty{padding:14px 0 0;margin:0}
+section>#map.big{margin-top:16px}
 .empty{padding:24px 0;color:var(--mute)}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer .wrap{padding-block:18px 32px}
