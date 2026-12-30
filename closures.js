@@ -194,15 +194,42 @@ function sheet(title,items,opt){
   for(const[name,cls]of[['Road','w-road'],['Closes at','w-t'],['Opens at','w-t'],[opt.heading||'Status','wide w-st'],['Details','wide'],['Location','wide w-map']]){const th=el('th',cls,name);th.scope='col';r.append(th)}
   h.append(r);t.append(h,...items.map(x=>closure(x,opt)));return t;
 }
-// ---- Map (Leaflet + OpenStreetMap, free, no key) ----
+// ---- Map (Leaflet, free layers, no key) ----
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/',LAYER_KEY='roadClosures.layer';
+const esri=(name,opt)=>L.tileLayer(ESRI+name+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,...opt});
+const OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const LAYERS={
+  // OpenStreetMap blocks its tiles on pages opened straight from a file, so use Esri's there.
+  Map:()=>location.protocol==='file:'?esri('World_Street_Map',{attribution:'Tiles &copy; Esri and contributors'})
+    :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSM}),
+  // Outside the towns there are no pictures closer than zoom 17, so enlarge those
+  Satellite:()=>L.layerGroup([esri('World_Imagery',{maxNativeZoom:17,attribution:'Imagery &copy; Esri, Vantor, Earthstar Geographics, GIS User Community'}),
+    esri('Reference/World_Transportation'),esri('Reference/World_Boundaries_and_Places')]),
+  Terrain:()=>L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:17,
+    attribution:OSM+', SRTM. Style &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)'}),
+};
+// Buttons to switch the picture under the closures. The choice is remembered on this device.
+function addLayers(map){
+  const bar=el('div','layers'),made={};let on=null;
+  bar.setAttribute('role','group');bar.setAttribute('aria-label','Map layer');
+  const show=name=>{
+    if(on)made[on].remove();
+    on=name;(made[name]??=LAYERS[name]()).addTo(map);
+    for(const b of bar.children)b.setAttribute('aria-pressed',b.textContent===name);
+  };
+  for(const name of Object.keys(LAYERS)){
+    const b=el('button','',name);b.type='button';bar.append(b);
+    b.addEventListener('click',()=>{show(name);try{localStorage.setItem(LAYER_KEY,name)}catch{}});
+  }
+  const c=L.control({position:'topright'});c.onAdd=()=>{L.DomEvent.disableClickPropagation(bar);return bar};c.addTo(map);
+  L.Popup.mergeOptions({autoPanPaddingTopLeft:[5,58]}); // keep popups clear of the buttons
+  let saved=null;try{saved=localStorage.getItem(LAYER_KEY)}catch{}
+  show(Object.hasOwn(LAYERS,saved)?saved:'Map');
+}
 function baseMap(box){
   if(!window.L){box.textContent='The map could not load. Closures are listed below.';box.style.cssText='height:auto;min-height:0;padding:16px';return null}
   const map=L.map(box,{maxBounds:[[26.3,88.3],[28.7,92.6]],minZoom:7}).setView([27.45,90.45],8);
-  // OpenStreetMap blocks its tiles on pages opened straight from a file, so use Esri's there.
-  if(location.protocol==='file:')
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri and contributors'}).addTo(map);
-  else
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  addLayers(map);
   return map;
 }
 const COLOR={closed:'#b3261e',soon:'#c07a00',open:'#1b6642',later:'#516070'};
@@ -211,5 +238,5 @@ const stretch=(c,group)=>isStretch(c)&&L.featureGroup([L.polyline(line(c),{color
 const pin=(c,group)=>L.marker(middle(c),{title:c.road+', '+(c.site||''),alt:c.road+', '+(c.site||''),zIndexOffset:group==='closed'?500:0,
   icon:L.divIcon({className:'',html:`<div class="pin p-${group}">${MARK[group]}</div>`,iconSize:[24,24],iconAnchor:[12,12]})});
 
-window.closures={datesText,loadHolidays,DAYS,dayOff,nextDay,daysText,KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
+window.closures={addLayers,datesText,loadHolidays,DAYS,dayOff,nextDay,daysText,KEY,mode,now,utc,addDays,hm,fmtDate,fmtT,gap,windows,periods,status,periodText,loadClosures,warning,MARK,el,mapped,sheet,baseMap,pin,stretch,isStretch,line,lineKm,stretchText,gmaps,toSegment,dist};
 }

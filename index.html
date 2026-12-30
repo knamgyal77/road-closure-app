@@ -145,7 +145,7 @@ function drawPins(vis,isToday){
     if(!m){
       m=pin(c,group).addTo(pins);m.key=key;
       m.line=stretch(c,group);m.line&&m.line.addTo(pins).on('click',()=>markers.get(c.id)?.openPopup());
-      m.bindPopup(el('div','card'),{minWidth:200,maxWidth:Math.min(280,map.getSize().x-64),maxHeight:Math.max(200,map.getSize().y-90)});markers.set(c.id,m);
+      m.bindPopup(el('div','card'),{minWidth:200,maxWidth:Math.min(280,map.getSize().x-64),maxHeight:Math.max(200,map.getSize().y-140)});markers.set(c.id,m);
     }
     const box=m.getPopup().getContent(),now=el('div');now.append(details(x,isToday));
     if(now.innerHTML!==box.innerHTML)box.replaceChildren(...now.childNodes);

@@ -14,7 +14,7 @@ The site is plain files with no build step. `vercel.json` holds the Vercel setti
 - Add, edit and remove closures: road, block site, location on the map, one-off or daily closed hours, reason, notes.
 - A closure is one place or a stretch between two points. For a stretch, the page looks up the road between the points once and saves it with the closure.
 - A daily closure can apply on chosen days of the week, and can leave out government holidays. Admins keep the holiday list at the bottom of the page, and need to add each new year.
-- Map: [Leaflet](https://leafletjs.com) with OpenStreetMap tiles (free, no API key). Place search uses Nominatim.
+- Map: [Leaflet](https://leafletjs.com) with OpenStreetMap tiles (free, no API key). Every map can switch to satellite pictures (Esri World Imagery) or terrain (OpenTopoMap), also without a key. Place search uses Nominatim.
 
 ## Public page
 

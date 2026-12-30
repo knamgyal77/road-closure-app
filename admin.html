@@ -49,6 +49,11 @@ button.danger{color:var(--red)}
 .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none}
 dialog{border:0;padding:0;border-radius:14px;background:none;color:inherit;width:min(420px,calc(100% - 32px))}dialog::backdrop{background:rgba(0,0,0,.5)}
+.layers{display:flex;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.layers button{min-height:40px;padding:0 12px;border:0;border-radius:0;background:#fff;color:#16222e;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.layers button+button{border-left:1px solid #d3dce5}
+.layers button[aria-pressed=true]{background:#143d59;color:#fff}
+.layers button:focus-visible{outline:3px solid #f4b03e;outline-offset:-3px}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .days label{margin:0;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:500}
 .days input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
@@ -254,7 +259,7 @@ li.c h3{margin:0;font-size:18px}
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const{isStretch,line,stretchText,gmaps,stretch,now,status:statusOf,daysText,nextDay,DAYS,loadHolidays}=window.closures,{roadBetween,searchPlaces}=window.routes;
+const{isStretch,line,stretchText,gmaps,stretch,now,status:statusOf,daysText,nextDay,DAYS,loadHolidays,addLayers}=window.closures,{roadBetween,searchPlaces}=window.routes;
 const store=window.closureStore,LIVE=!!store?.configured;
 let rows=[],editId=null,pendingDel=null,canEdit=!LIVE,loaded=!LIVE;
 
@@ -359,13 +364,7 @@ function loadMaps(){
   if(!window.L){$('map').textContent='The map library could not load. Check the internet connection.';return}
   $('map').textContent='';
   gmap=L.map('map',{maxBounds:[[26.3,88.3],[28.7,92.6]],minZoom:7}).setView([27.45,90.45],8);
-  // OpenStreetMap's own tile servers block pages opened straight from a file
-  // (they show "Access blocked"), so for local testing use Esri's street map tiles.
-  const osmAttr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  if(location.protocol==='file:')
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri and contributors'}).addTo(gmap);
-  else
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:osmAttr}).addTo(gmap);
+  addLayers(gmap);
   pinLayer=L.layerGroup().addTo(gmap);
   gmap.on('click',e=>setLoc(active,e.latlng.lat,e.latlng.lng));
   updateMapLink(false);drawPins();
