@@ -8,7 +8,7 @@ const timeout=()=>AbortSignal.timeout(15000);
 
 // The pages use camelCase names and HH:MM times
 const FIELDS={id:'id',road:'road',site:'site',lat:'lat',lng:'lng',endLat:'end_lat',endLng:'end_lng',path:'path',reason:'reason',notes:'notes',kind:'kind',
-  closeDate:'close_date',closeTime:'close_time',openDate:'open_date',openTime:'open_time',from:'from_date',to:'to_date',windows:'windows'};
+  closeDate:'close_date',closeTime:'close_time',openDate:'open_date',openTime:'open_time',from:'from_date',to:'to_date',windows:'windows',days:'days',skipHolidays:'skip_holidays'};
 const toRow=c=>Object.fromEntries(Object.entries(FIELDS).map(([a,b])=>[b,c[a]??null]));
 function fromRow(r){
   const c={updatedAt:r.updated_at};
@@ -61,6 +61,14 @@ window.closureStore={
     if(!r.ok)throw new Error('Closures could not be loaded ('+r.status+')');
     return(await r.json()).map(fromRow);
   },
+  // [{day,name}] in date order
+  async holidays(){
+    const r=await fetch(cfg.url+'/rest/v1/road_closure_holidays?select=day,name&order=day',{headers:{apikey:cfg.key},cache:'no-store',signal:timeout()});
+    if(!r.ok)throw new Error('Holidays could not be loaded ('+r.status+')');
+    return r.json();
+  },
+  async saveHoliday(day,name){const s=await client();check(await s.from('road_closure_holidays').upsert({day,name}).abortSignal(timeout()))},
+  async removeHoliday(day){const s=await client();check(await s.from('road_closure_holidays').delete().eq('day',day).abortSignal(timeout()))},
   async save(id,c){const s=await client();check(await s.from('road_closures').upsert(toRow({...c,id})).abortSignal(timeout()))},
   async remove(id){const s=await client();check(await s.from('road_closures').delete().eq('id',id).abortSignal(timeout()))},
   // Calls back with {user, role} (role is admin, editor or null) on every sign-in change

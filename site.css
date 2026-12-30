@@ -11,6 +11,9 @@ header{background:var(--brand);color:var(--brandInk);border-bottom:4px solid var
 header .wrap{padding-block:24px 20px}
 h1{font-size:clamp(28px,5vw,42px)}
 header .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px 24px}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{flex:none;width:72px;height:72px}
+@media(max-width:520px){.brand{gap:12px;align-items:flex-start}.logo{width:48px;height:48px}}
 .go{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:8px;background:var(--gold);color:#16222e;font-weight:600;font-size:17px;text-decoration:none}
 header .go:focus-visible{outline-color:#fff}
 #summary{font-size:19px;font-weight:600;margin:8px 0 0}
@@ -19,6 +22,7 @@ header .go:focus-visible{outline-color:#fff}
 .banner .wrap{padding-block:12px}
 main.wrap{padding-block:20px 48px}
 #map{height:min(64vh,520px);border-radius:12px;border:1px solid var(--line);background:var(--card);isolation:isolate}
+#map.big{height:max(400px,calc(100dvh - 330px))}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:10px 0 0;padding:0;list-style:none}
 .legend li{display:flex;align-items:center;gap:6px}
 .pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 13px/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -64,8 +68,27 @@ h2{font-size:22px;margin:28px 0 10px}
   .more .sub{display:inline}.more .sub+.sub::before{content:" · "}
   .time{font-size:16px}
   #map{height:44vh;min-height:260px}
+  #map.big{height:max(380px,calc(100dvh - 350px))}
+  .leaflet-container:has(.leaflet-popup) .leaflet-control-zoom{display:none} /* it would cover the popup */
 }
 @media(max-width:380px){.sheet .w-t{width:30%}.sheet .t{padding-inline:6px}.time{font-size:15px}.t small{white-space:normal}}
+.card .chip{margin-top:6px}
+.card>a{display:inline-block;color:inherit;font-size:14px;padding:10px 0 4px}
+.card .times{margin:8px 0;font-variant-numeric:tabular-nums}
+.times div{display:flex;gap:10px;padding:3px 8px;border-radius:6px}
+.times .on{background:var(--redBg);color:var(--red)}
+.times dt{flex:0 0 52px;color:var(--mute)}.times .on dt{color:inherit}.times dd{margin:0;font-weight:600}
+article.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;max-width:520px}
+.layers{display:flex;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.layers button{min-height:40px;padding:0 12px;border:0;border-radius:0;background:#fff;color:#16222e;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.layers button+button{border-left:1px solid #d3dce5}
+.layers button[aria-pressed=true]{background:#143d59;color:#fff}
+.layers button:focus-visible{outline:3px solid #f4b03e;outline-offset:-3px}
+/* Leaflet popups are always white */
+.leaflet-popup{color-scheme:light}
+.leaflet-popup .card{font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.tools+.empty{padding:14px 0 0;margin:0}
+section>#map.big{margin-top:16px}
 .empty{padding:24px 0;color:var(--mute)}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer .wrap{padding-block:18px 32px}

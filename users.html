@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Users: road closure admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
@@ -37,10 +41,10 @@ button:disabled{opacity:.6;cursor:default}
 </head>
 <body>
 <header><div class="wrap top">
-  <div>
+  <div class="brand"><img class="logo" src="icons/logo-192.png" alt="" width="72" height="72"><div>
     <h1>Users</h1>
     <p id="clock">People who can add road closures. <a href="admin.html">Back to closures</a></p>
-  </div>
+  </div></div>
   <div class="who" id="who" hidden><span id="whoName"></span><button type="button" id="signOut">Sign out</button></div>
 </div></header>
 <main class="wrap">

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Road closure admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <meta name="claude:search" content="An admin page for entering road closures in Bhutan with an OpenStreetMap map: each closure has a road, a block site picked on the map, and closing and opening times, either one-off or repeating daily. Admins add, edit and remove closures and see which roads are closed right now in Bhutan time. Looks like a navy-banded management console with a form beside a live list.">
@@ -23,6 +27,9 @@ header{background:var(--brand);color:var(--brandInk);border-bottom:4px solid var
 header .wrap{padding-block:28px 24px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(32px,5vw,46px)}
 header p{margin:6px 0 0;max-width:60ch}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{flex:none;width:72px;height:72px}
+@media(max-width:520px){.brand{gap:12px;align-items:flex-start}.logo{width:48px;height:48px}}
 .stats{display:flex;gap:28px}
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;overflow-wrap:anywhere}
 .stats div{font-size:14px}.stats b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
@@ -49,6 +56,23 @@ button.danger{color:var(--red)}
 .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none}
 dialog{border:0;padding:0;border-radius:14px;background:none;color:inherit;width:min(420px,calc(100% - 32px))}dialog::backdrop{background:rgba(0,0,0,.5)}
+.layers{display:flex;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.layers button{min-height:40px;padding:0 12px;border:0;border-radius:0;background:#fff;color:#16222e;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.layers button+button{border-left:1px solid #d3dce5}
+.layers button[aria-pressed=true]{background:#143d59;color:#fff}
+.layers button:focus-visible{outline:3px solid #f4b03e;outline-offset:-3px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.days label{margin:0;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:500}
+.days input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.days label:has(:checked){background:var(--brand);color:var(--brandInk);font-weight:600}
+.days label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:1px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.quick button{font-size:13px;min-height:36px;padding:0 10px}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;min-height:0;accent-color:var(--focus)}
+details{border-top:1px solid var(--line);margin-top:20px;padding-top:8px}
+summary{font:700 20px "Space Grotesk",Inter,sans-serif;cursor:pointer;padding:10px 0}
+.holadd{display:grid;grid-template-columns:160px minmax(0,1fr) auto;gap:10px;align-items:end;padding:0;border:0;background:none}
+@media(max-width:520px){.holadd{grid-template-columns:minmax(0,1fr)}.days{gap:2px}.days label{font-size:12px}}
+#holList li{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:8px 0}
 .err{color:var(--red);font-size:14px;margin-top:10px;min-height:1em}
 #map{height:min(52vh,460px);border-radius:14px;border:1px solid var(--line);background:var(--card);margin-bottom:10px}
 .mapbar{display:flex;gap:8px;margin-bottom:10px}.mapbar input{flex:1}
@@ -71,10 +95,10 @@ li.c h3{margin:0;font-size:18px}
 </head>
 <body>
 <header><div class="wrap">
-  <div>
+  <div class="brand"><img class="logo" src="icons/logo-192.png" alt="" width="72" height="72"><div>
     <h1>Road closure admin</h1>
     <p>Enter when roads in Bhutan close and reopen. All times are Bhutan time (BTT, UTC+6). <a href="./" style="color:inherit">View public page</a></p>
-  </div>
+  </div></div>
   <div class="who" id="who" hidden><span id="whoName"></span><a class="btn" id="usersA" href="users.html" hidden>Manage users</a><button type="button" id="pwOpen">Change password</button><button type="button" id="signOut">Sign out</button></div>
   <div class="stats" aria-live="polite">
     <div><b id="sClosed">0</b>closed now</div>
@@ -171,7 +195,12 @@ li.c h3{margin:0;font-size:18px}
       <div><label for="dFrom">From date</label><input type="date" id="dFrom"></div>
       <div><label for="dTo">To date</label><input type="date" id="dTo"></div>
     </div>
-    <label>Closed each day <span class="hint">closing time, then opening time</span></label>
+    <label id="daysL">Days it closes</label>
+    <div class="days" id="days" role="group" aria-labelledby="daysL"></div>
+    <div class="quick"><button type="button" data-days="1234567">Every day</button><button type="button" data-days="123456">Not Sunday</button><button type="button" data-days="12345">Not Saturday or Sunday</button></div>
+    <label class="tick"><input type="checkbox" id="skipHol"> Open on government holidays</label>
+    <p class="note" id="holNote" style="margin:0"></p>
+    <label>Closed on those days <span class="hint">closing time, then opening time</span></label>
     <div id="wins"></div>
     <button type="button" id="addWin">Add another closed period</button>
   </div>
@@ -215,6 +244,17 @@ li.c h3{margin:0;font-size:18px}
   </div>
   <p id="status">Connecting to saved data…</p>
   <ul id="list"></ul>
+  <details id="holBox" hidden>
+    <summary>Government holidays</summary>
+    <p class="note">Closures marked "Open on government holidays" don't apply on these days. Check the list against the home ministry's calendar each year, and add any local holidays you need.</p>
+    <form id="holF" class="holadd" novalidate>
+      <div><label for="holDay">Date</label><input type="date" id="holDay"></div>
+      <div><label for="holName">Name</label><input id="holName" maxlength="100"></div>
+      <button type="submit" id="holAdd">Add</button>
+    </form>
+    <p class="err" id="holErr" role="status"></p>
+    <ul id="holList"></ul>
+  </details>
 </section>
 </main>
 
@@ -226,36 +266,22 @@ li.c h3{margin:0;font-size:18px}
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const OFF=6*60; // Bhutan is UTC+6, no daylight saving
-const{isStretch,line,stretchText,gmaps,stretch}=window.closures,{roadBetween,searchPlaces}=window.routes;
+const{isStretch,line,stretchText,gmaps,stretch,now,status:statusOf,daysText,nextDay,DAYS,loadHolidays,addLayers}=window.closures,{roadBetween,searchPlaces}=window.routes;
 const store=window.closureStore,LIVE=!!store?.configured;
 let rows=[],editId=null,pendingDel=null,canEdit=!LIVE,loaded=!LIVE;
 
-// "Now" in Bhutan as {date:'YYYY-MM-DD', min: minutes since midnight}
-function nowBT(){const d=new Date(Date.now()+OFF*60000);return{date:d.toISOString().slice(0,10),min:d.getUTCHours()*60+d.getUTCMinutes(),stamp:d.toISOString().slice(0,16)}}
 const hm=t=>{const[a,b]=t.split(':');return +a*60+ +b};
 const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})};
 const fmtT=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h<12?'am':'pm';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+' '+ap};
 
-// Status of a closure right now
+// Status of a closure right now, as [style, words]
 function status(c){
-  const n=nowBT();
-  if(c.kind==='once'){
-    const s=c.closeDate+'T'+c.closeTime,e=c.openDate+'T'+c.openTime;
-    if(n.stamp>=e)return['ended','Ended'];
-    if(n.stamp>=s)return['closed','Closed now'];
-    return n.date===c.closeDate?['soon','Closes at '+fmtT(c.closeTime)]:['open','Upcoming'];
-  }
-  if(n.date>c.to)return['ended','Ended'];
-  if(n.date<c.from)return['open','Starts '+fmtDate(c.from)];
-  const ws=[...(c.windows||[])].sort((a,b)=>a.close.localeCompare(b.close));
-  for(const w of ws){const a=hm(w.close),b=hm(w.open);if(n.min>=a&&n.min<b)return['closed','Closed until '+fmtT(w.open)]}
-  const next=ws.find(w=>hm(w.close)>n.min);
-  return next?['soon','Closes at '+fmtT(next.close)]:['open','Open for the rest of today'];
+  const{group,next}=statusOf(c,now());
+  return group==='closed'?['closed','Closed now']:group==='ended'?['ended','Ended']:[group==='soon'?'soon':'open',next];
 }
 function whenText(c){
   if(c.kind==='once')return 'Closed from '+fmtT(c.closeTime)+', '+fmtDate(c.closeDate)+' until '+fmtT(c.openTime)+', '+fmtDate(c.openDate);
-  return 'Daily '+(c.windows||[]).map(w=>fmtT(w.close)+'–'+fmtT(w.open)).join(' and ')+', '+fmtDate(c.from)+' to '+fmtDate(c.to);
+  return daysText(c)+': '+(c.windows||[]).map(w=>fmtT(w.close)+'–'+fmtT(w.open)).join(' and ')+', '+fmtDate(c.from)+' to '+fmtDate(c.to);
 }
 
 // Parse "lat, lng" or a Google Maps URL
@@ -345,13 +371,7 @@ function loadMaps(){
   if(!window.L){$('map').textContent='The map library could not load. Check the internet connection.';return}
   $('map').textContent='';
   gmap=L.map('map',{maxBounds:[[26.3,88.3],[28.7,92.6]],minZoom:7}).setView([27.45,90.45],8);
-  // OpenStreetMap's own tile servers block pages opened straight from a file
-  // (they show "Access blocked"), so for local testing use Esri's street map tiles.
-  const osmAttr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  if(location.protocol==='file:')
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri and contributors'}).addTo(gmap);
-  else
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:osmAttr}).addTo(gmap);
+  addLayers(gmap);
   pinLayer=L.layerGroup().addTo(gmap);
   gmap.on('click',e=>setLoc(active,e.latlng.lat,e.latlng.lng));
   updateMapLink(false);drawPins();
@@ -386,10 +406,56 @@ function addWin(close='',open=''){
   d.children[2].addEventListener('click',()=>{if($('wins').children.length>1)d.remove()});
   $('wins').append(d);
 }
+// Days of the week and holidays
+let holidays=null,isAdmin=false;
+$('days').append(...DAYS.map((d,i)=>{
+  const l=document.createElement('label'),b=document.createElement('input');b.type='checkbox';b.value=i+1;b.setAttribute('aria-label',d);
+  l.append(b,d.slice(0,3));return l;
+}));
+const dayBoxes=[...$('days').querySelectorAll('input')];
+const setDays=days=>dayBoxes.forEach(b=>b.checked=!days||days.includes(+b.value));
+document.querySelector('.quick').addEventListener('click',e=>{const d=e.target.dataset.days;if(d)setDays([...d].map(Number))});
+// Says which holidays fall inside the dates, and warns when the list doesn't reach that far
+function holidayNote(){
+  const from=$('dFrom').value,to=$('dTo').value;let t='';
+  if($('skipHol').checked&&LIVE){
+    if(!holidays)t='The holiday list could not be loaded.';
+    else if(from&&to&&to>=from){
+      const hit=[...holidays].filter(([d])=>d>=from&&d<=to),none=[];
+      for(let y=Math.max(from.slice(0,4),now().date.slice(0,4));y<=+to.slice(0,4)&&none.length<3;y++)if(![...holidays.keys()].some(d=>d.startsWith(y+'-')))none.push(y);
+      t=(hit.length>6?'Open on '+hit.length+' holidays, listed at the bottom of the page.':hit.length?'Open on '+hit.map(([d,n])=>fmtDate(d)+' ('+n+')').join(', ')+'.':'No listed holiday falls in these dates.')
+        +(none.length?' No holidays are listed for '+none.join(', ')+' yet.':'');
+    }
+  }
+  $('holNote').textContent=t;
+}
+for(const id of['skipHol','dFrom','dTo'])$(id).addEventListener('change',holidayNote);
+async function readHolidays(){holidays=await loadHolidays();holidayNote();drawHolidays()}
+function drawHolidays(){
+  $('holBox').hidden=!LIVE||!canEdit;$('holF').hidden=!isAdmin;
+  const from=now().date,up=[...holidays||[]].filter(([d])=>d>=from);
+  $('holList').replaceChildren(...up.map(([d,n])=>{
+    const li=document.createElement('li'),t=document.createElement('span');t.textContent=fmtDate(d)+', '+DAYS[(new Date(d+'T00:00:00Z').getUTCDay()+6)%7]+': '+n;li.append(t);
+    if(isAdmin){const b=document.createElement('button');b.type='button';b.className='danger';b.textContent='Remove';b.setAttribute('aria-label','Remove '+n+', '+fmtDate(d));
+      b.addEventListener('click',()=>changeHoliday(()=>store.removeHoliday(d)));li.append(b)}
+    return li;
+  }));
+  if(!up.length){const li=document.createElement('li');li.className='meta';li.textContent=holidays?'No coming holidays are listed.':'The holiday list could not be loaded.';$('holList').append(li)}
+}
+async function changeHoliday(run){
+  $('holErr').textContent='';$('holAdd').disabled=true;let ok=true;
+  try{await run()}catch(x){ok=false;$('holErr').textContent='Could not change the list: '+(x&&x.message||x)}
+  await readHolidays();render();$('holAdd').disabled=false;return ok;
+}
+$('holF').addEventListener('submit',async e=>{
+  e.preventDefault();const d=$('holDay').value,n=$('holName').value.trim();
+  if(!d||!n){$('holErr').textContent='Enter a date and a name.';return}
+  if(await changeHoliday(()=>store.saveHoliday(d,n)))$('holF').reset();
+});
 function setKind(k){$('once').hidden=k!=='once';$('daily').hidden=k!=='daily';if(k==='daily'&&!$('wins').children.length)addWin('09:00','12:00')}
 
 function resetForm(){
-  $('f').reset();editId=null;active='loc';$('wins').innerHTML='';setKind('once');
+  $('f').reset();editId=null;active='loc';$('wins').innerHTML='';setDays(null);holidayNote();setKind('once');
   $('fTitle').textContent='Add a closure';$('save').textContent='Save closure';$('cancel').hidden=true;$('err').textContent='';setWhere();
 }
 
@@ -418,6 +484,11 @@ function readForm(){
     c.windows=[...$('wins').children].map(d=>({close:d.children[0].value,open:d.children[1].value}));
     if(c.windows.some(w=>!w.close||!w.open))return'Fill in every closed period, or remove the empty one.';
     if(c.windows.some(w=>w.open<=w.close))return'Each period must reopen after it closes, on the same day.';
+    const on=dayBoxes.filter(b=>b.checked).map(b=>+b.value);
+    if(!on.length)return'Choose at least one day of the week.';
+    if(on.length<7)c.days=on;
+    c.skipHolidays=$('skipHol').checked;
+    if(!nextDay(c,c.from))return'None of the chosen days fall between these dates.';
   }
   return c;
 }
@@ -430,7 +501,7 @@ function fillForm(c){
     if(c.path){path=c.path;pathKey=keyOf({lat:c.lat,lng:c.lng},{lat:c.endLat,lng:c.endLng});$('pathNote').textContent=stretchText(c)+', shown in red on the map.'}
   }
   $('reason').value=c.reason||'Other';$('notes').value=c.notes||'';
-  if(c.kind==='daily'){$('kDaily').checked=true;$('wins').innerHTML='';(c.windows||[]).forEach(w=>addWin(w.close,w.open));setKind('daily');$('dFrom').value=c.from;$('dTo').value=c.to}
+  if(c.kind==='daily'){$('kDaily').checked=true;$('wins').innerHTML='';(c.windows||[]).forEach(w=>addWin(w.close,w.open));setKind('daily');$('dFrom').value=c.from;$('dTo').value=c.to;setDays(c.days);$('skipHol').checked=!!c.skipHolidays;holidayNote()}
   else{$('kOnce').checked=true;setKind('once');$('cDate').value=c.closeDate;$('cTime').value=c.closeTime;$('oDate').value=c.openDate;$('oTime').value=c.openTime}
   $('fTitle').textContent='Edit closure';$('save').textContent='Save changes';$('cancel').hidden=false;setWhere();updateMapLink('loc');
   if(drawn)gmap.fitBounds(drawn.getBounds(),{padding:[50,50],maxZoom:14});
@@ -477,6 +548,7 @@ $('f').addEventListener('submit',async e=>{
   $('save').disabled=false;
 });
 $('cancel').addEventListener('click',resetForm);
+for(const e of['input','click'])$('f').addEventListener(e,x=>{if(!x.target.closest('#save'))$('err').textContent=''});
 $('addWin').addEventListener('click',()=>addWin());
 $('kOnce').addEventListener('change',()=>setKind('once'));
 $('kDaily').addEventListener('change',()=>setKind('daily'));
@@ -499,12 +571,13 @@ setInterval(render,60000);
 resetForm();render();
 
 async function loadLive(){
+  readHolidays().then(render);
   try{rows=await store.load();loaded=true;$('status').textContent='Closures are shared with the public page.'}
   catch(e){console.error(e);$('status').textContent=loaded?'Could not refresh. This list may be out of date.':'Closures could not be loaded. Trying again every minute.'}
   render();
 }
 function setAccess(user,role){
-  const admin=!!role;canEdit=admin;$('usersA').hidden=role!=='admin';$('f').hidden=!admin;$('login').hidden=!!user;
+  const admin=!!role;canEdit=admin;isAdmin=role==='admin';drawHolidays();$('usersA').hidden=role!=='admin';$('f').hidden=!admin;$('login').hidden=!!user;
   $('noAccess').hidden=!user||admin;$('noAccessWho').textContent=user?.email||'';
   $('who').hidden=!user;$('whoName').textContent=user?.email||'';
   if(!admin){resetForm();pendingDel=null}
